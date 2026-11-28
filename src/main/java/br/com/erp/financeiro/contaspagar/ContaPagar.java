@@ -130,6 +130,38 @@ public class ContaPagar extends EntidadeBase {
     this.observacoes = observacoes;
   }
 
+  /**
+   * Edição (§25). Se a conta já estava aprovada, a aprovação cai: o valor aprovado não pode mudar
+   * sem nova aprovação de quem tem financeiro.contapagar.aprovar (RN-11).
+   */
+  public boolean editar(String fornecedorNome, String fornecedorDocumento, String categoria, String centroCusto,
+      String competencia, LocalDate vencimento, BigDecimal valor, String documento, String observacoes) {
+    this.fornecedorNome = fornecedorNome;
+    this.fornecedorDocumento = fornecedorDocumento;
+    this.categoria = categoria;
+    this.centroCusto = centroCusto;
+    this.competencia = competencia;
+    this.dataVencimento = vencimento;
+    this.valor = Dinheiro.de(valor);
+    this.documento = documento;
+    this.observacoes = observacoes;
+    boolean estavaAprovada = status == Status.APROVADA;
+    status = Status.PENDENTE;
+    aprovadoPor = null;
+    aprovadoEm = null;
+    return estavaAprovada;
+  }
+
+  /** Cancelamento é exclusão lógica (como RN-04 em contas a receber); conta paga não cancela. */
+  public void cancelar() {
+    status = Status.CANCELADA;
+    excluir();
+  }
+
+  public boolean editavel() {
+    return status == Status.PENDENTE || status == Status.APROVADA;
+  }
+
   /** RN-11: a aprovação registra quem aprovou e quando. */
   public void aprovar(UUID usuario, OffsetDateTime quando) {
     status = Status.APROVADA;

@@ -14,6 +14,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -76,6 +77,21 @@ public class ContaPagarController {
   @PreAuthorize("hasAuthority('financeiro.contapagar.ver')")
   public Resposta<ContaPagarSaida> ver(@PathVariable UUID id) {
     return Resposta.ok(ContaPagarSaida.de(contas.obter(id)));
+  }
+
+  /** §25: editar conta pendente ou aprovada (a aprovação cai e precisa ser refeita). */
+  @PutMapping("/{id}")
+  @PreAuthorize("hasAuthority('financeiro.contapagar.editar')")
+  public Resposta<ContaPagarSaida> editar(@PathVariable UUID id, @Valid @RequestBody ContaPagarEntrada e) {
+    return Resposta.ok(ContaPagarSaida.de(contas.editar(id, e)), "Conta a pagar atualizada.");
+  }
+
+  /** §25: cancelar (exclusão lógica); conta paga não cancela. */
+  @DeleteMapping("/{id}")
+  @PreAuthorize("hasAuthority('financeiro.contapagar.excluir')")
+  public Resposta<Void> cancelar(@PathVariable UUID id) {
+    contas.cancelar(id);
+    return Resposta.ok(null, "Conta a pagar cancelada.");
   }
 
   /** Permissão distinta de quem lança (RN-11). */

@@ -40,7 +40,7 @@ public class PermissaoAntesDoCorpo implements HandlerInterceptor, WebMvcConfigur
     return true;
   }
 
-  static List<String> exigidas(String expressao) {
+  public static List<String> exigidas(String expressao) {
     Matcher m = PERMISSAO.matcher(expressao);
     java.util.ArrayList<String> lista = new java.util.ArrayList<>();
     while (m.find()) lista.add(m.group(1));

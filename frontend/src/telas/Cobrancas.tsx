@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Banknote, CalendarClock, CreditCard, FileDown, FileText, Pencil, Plus, QrCode, Receipt, Trash2, Undo2, Zap } from 'lucide-react'
+import { Banknote, CalendarClock, CreditCard, FileDown, FileText, Link2, Pencil, Plus, QrCode, Receipt, Trash2, Undo2, Zap } from 'lucide-react'
 import { Button, DetailField, DetailSection, FilterBar, FormField, FormSection, Input, Modal, PageHeader, Pagination, Select, Tabs } from '@/components/ui'
 import { BaixarDocumento, CabecalhoDeDetalhe, Conteudo, Copiar, linha, Status, Tabela, Td, Th } from '@/components/modulo'
 import { avisar } from '@/lib/avisos'
@@ -10,6 +10,8 @@ import { brl, CANAIS, competencia, curto, data, dataHora, etapa, FORMAS, hoje, n
 import { api, baixarArquivo, ErroDaApi, mensagemDe, type Pagina } from '@/plataforma/api'
 import { navegar } from '@/plataforma/rotas'
 import { NovaNota } from './NotasFiscais'
+import { PortalLinks } from './PortalLinks'
+import { CampoReferencia, type ModuloDeBusca, type Resultado } from '@/components/referencia'
 
 export interface Cobranca {
   id: string
@@ -73,6 +75,8 @@ interface Pagamento {
   estornadoEm?: string | null
   valorEstornado?: number | null
   motivoEstorno?: string | null
+  /** Recebido acima do saldo: não abateu a cobrança; devolver ou usar como crédito. */
+  valorExcedente?: number | null
 }
 
 interface Disparo { id: string; diasOffset: number; canal: string; situacao: string; disparadoEm: string }
@@ -119,7 +123,7 @@ export function Cobrancas({ detalhe }: { detalhe?: string }) {
           <option value="">Todos os status (sem canceladas)</option>
           {STATUS.map((s) => <option key={s} value={s}>{ROTULOS[s]}</option>)}
         </Select>
-        <Input aria-label="Empresa (id do CRM)" placeholder="Empresa (id do CRM)" className="w-72" value={filtro.clienteId} onChange={(e) => filtrar({ clienteId: e.target.value.trim() })} />
+        <CampoReferencia compacto label="Empresa" modulo="crm" placeholder="Filtrar por empresa" valor={filtro.clienteId} onChange={(id) => filtrar({ clienteId: id })} />
         <Input aria-label="Vencimento de" type="date" className="w-auto" value={filtro.vencimentoInicio} onChange={(e) => filtrar({ vencimentoInicio: e.target.value })} />
         <Input aria-label="Vencimento até" type="date" className="w-auto" value={filtro.vencimentoFim} onChange={(e) => filtrar({ vencimentoFim: e.target.value })} />
         <Select aria-label="Ordenar por" className="w-auto" value={filtro.ordenar} onChange={(e) => filtrar({ ordenar: e.target.value })}>
@@ -212,8 +216,8 @@ function FormularioDeCobranca({ atual, aoFechar, aoSalvar }: { atual: Cobranca |
       footer={<><Button variant="outline" onClick={aoFechar}>Cancelar</Button><Button type="submit" form="form-cobranca" loading={enviando}>Salvar</Button></>}>
       <form id="form-cobranca" onSubmit={salvar}>
         <FormSection number={1} title="Empresa e contrato">
-          <CampoUuid label="Empresa (id do CRM)" required valor={f.clienteId} onChange={(v) => setF({ ...f, clienteId: v })} erro={erro?.doCampo('clienteId')} />
-          <CampoUuid label="Contrato (opcional)" valor={f.contratoId} onChange={(v) => setF({ ...f, contratoId: v })} />
+          <CampoUuid label="Empresa" modulo="crm" required valor={f.clienteId} onChange={(v) => setF({ ...f, clienteId: v })} erro={erro?.doCampo('clienteId')} />
+          <CampoUuid label="Contrato (opcional)" modulo="contratos" valor={f.contratoId} onChange={(v) => setF({ ...f, contratoId: v })} />
           <FormField label="Descrição" colSpan={2}><Input maxLength={200} {...campo('descricao')} /></FormField>
         </FormSection>
         <FormSection number={2} title="Valores e vencimento">
@@ -253,9 +257,9 @@ function FormularioDeCobranca({ atual, aoFechar, aoSalvar }: { atual: Cobranca |
           </FormSection>
         )}
         <FormSection number={categorias.length > 0 || centros.length > 0 ? 4 : 3} title="Comissão (opcional)">
-          <CampoUuid label="Vendedor (id do usuário)" valor={f.vendedorId} onChange={(v) => setF({ ...f, vendedorId: v })} erro={erro?.doCampo('vendedorId')} />
-          <CampoUuid label="SDR" valor={f.sdrId} onChange={(v) => setF({ ...f, sdrId: v })} erro={erro?.doCampo('sdrId')} />
-          <CampoUuid label="Parceiro" valor={f.parceiroId} onChange={(v) => setF({ ...f, parceiroId: v })} erro={erro?.doCampo('parceiroId')} />
+          <CampoUuid label="Vendedor" modulo="identity" valor={f.vendedorId} onChange={(v) => setF({ ...f, vendedorId: v })} erro={erro?.doCampo('vendedorId')} />
+          <CampoUuid label="SDR" modulo="identity" valor={f.sdrId} onChange={(v) => setF({ ...f, sdrId: v })} erro={erro?.doCampo('sdrId')} />
+          <CampoUuid label="Parceiro" modulo="crm" valor={f.parceiroId} onChange={(v) => setF({ ...f, parceiroId: v })} erro={erro?.doCampo('parceiroId')} />
         </FormSection>
         {erro && !erro.erros.some((x) => x.campo) && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{erro.detalhe}</p>}
       </form>
@@ -263,16 +267,9 @@ function FormularioDeCobranca({ atual, aoFechar, aoSalvar }: { atual: Cobranca |
   )
 }
 
-/** UUID de outro módulo. Sem o módulo no ar, permite gerar um para testes. */
-export function CampoUuid({ label, valor, onChange, required, erro }: { label: string; valor: string; onChange: (v: string) => void; required?: boolean; erro?: string | null }) {
-  return (
-    <FormField label={label} required={required} error={erro}>
-      <div className="flex gap-2">
-        <Input required={required} value={valor} onChange={(e) => onChange(e.target.value.trim())} pattern="[0-9a-fA-F-]{36}" placeholder="00000000-0000-0000-0000-000000000000" className="flex-1 font-mono text-xs" />
-        <Button variant="outline" size="md" onClick={() => onChange(crypto.randomUUID())}>Gerar</Button>
-      </div>
-    </FormField>
-  )
+/** Registro de outro módulo, escolhido pela busca do módulo (sem digitar UUID). */
+export function CampoUuid(props: { label: string; modulo: ModuloDeBusca; valor: string; onChange: (v: string) => void; required?: boolean; erro?: string | null; nome?: string | null; filtro?: (r: Resultado) => boolean }) {
+  return <CampoReferencia {...props} onChange={(id) => props.onChange(id)} />
 }
 
 function Detalhe({ id, nomeEmpresa, aoEditar, aoMudar }: { id: string; nomeEmpresa: (id: string) => string; aoEditar: (c: Cobranca) => void; aoMudar: () => void }) {
@@ -288,6 +285,7 @@ function Detalhe({ id, nomeEmpresa, aoEditar, aoMudar }: { id: string; nomeEmpre
   const cad = useCadastros()
   const { executar, ocupado } = useAcao()
   const [estornando, setEstornando] = useState<Pagamento | null>(null)
+  const [portal, setPortal] = useState(false)
   const [novaNota, setNovaNota] = useState(false)
   const [agendarPara, setAgendarPara] = useState('')
   const c = cobranca.dados
@@ -334,6 +332,9 @@ function Detalhe({ id, nomeEmpresa, aoEditar, aoMudar }: { id: string; nomeEmpre
           {edita && !c.deletedAt && ['ABERTO', 'AGENDADO', 'PARCIAL'].includes(c.status) && (
             <Button variant="secondary" size="sm" onClick={() => aoEditar(c)}><Pencil aria-hidden className="size-3.5" /> Editar</Button>
           )}
+          {tem('financeiro.portal.administrar') && (
+            <Button variant="secondary" size="sm" onClick={() => setPortal(true)}><Link2 aria-hidden className="size-3.5" /> Portal</Button>
+          )}
           {tem('financeiro.contareceber.excluir') && !c.deletedAt && ['ABERTO', 'AGENDADO', 'ATRASADO'].includes(c.status) && c.valorPago === 0 && (
             <Button variant="danger" size="sm" disabled={ocupado} onClick={cancelar}><Trash2 aria-hidden className="size-3.5" /> Cancelar</Button>
           )}
@@ -354,7 +355,7 @@ function Detalhe({ id, nomeEmpresa, aoEditar, aoMudar }: { id: string; nomeEmpre
               <DetailField label="Vencimento">{data(c.vencimento)}{c.diasAtraso > 0 && ` · ${c.diasAtraso} dia(s) de atraso`}</DetailField>
               <DetailField label="Forma de pagamento">{c.formaPagamento ? FORMAS[c.formaPagamento] : null}</DetailField>
               <DetailField label="Recorrência">{c.recorrenciaId ? `#${curto(c.recorrenciaId)}` : 'Avulsa'}</DetailField>
-              <DetailField label="Empresa (id do CRM)" colSpan={2}><span className="font-mono text-xs">{c.clienteId}</span></DetailField>
+              <DetailField label="Empresa" colSpan={2}><span title={c.clienteId}>{nomeEmpresa(c.clienteId)}</span></DetailField>
               {c.agendadaPara && <DetailField label="Pagamento agendado para">{data(c.agendadaPara)}</DetailField>}
               {c.encargosCalculadosEm && <DetailField label="Encargos calculados em">{data(c.encargosCalculadosEm)}</DetailField>}
               {c.encargosManuais && <DetailField label="Encargos">Digitados à mão (sem recálculo automático)</DetailField>}
@@ -399,6 +400,7 @@ function Detalhe({ id, nomeEmpresa, aoEditar, aoMudar }: { id: string; nomeEmpre
                         <span className="font-semibold text-titulo">{FORMAS[p.meio] ?? p.meio}</span>
                         <Status status={p.status} />
                         <span className="tabular-nums">{brl(p.valor)}</span>
+                        {p.valorExcedente ? <span className="ml-1 text-xs text-yellow-700 dark:text-yellow-300" title="Recebido acima do saldo: devolva ou use como crédito">({brl(p.valorExcedente)} excedente)</span> : null}
                         <span className="text-xs text-texto-3">
                           {p.confirmadoEm ? `confirmado ${dataHora(p.confirmadoEm)}` : p.expiraEm ? `expira ${dataHora(p.expiraEm)}` : dataHora(p.createdAt)}
                         </span>
@@ -510,6 +512,7 @@ function Detalhe({ id, nomeEmpresa, aoEditar, aoMudar }: { id: string; nomeEmpre
         )}
       </div>
       {estornando && <Estorno pagamento={estornando} aoFechar={() => setEstornando(null)} aoEstornar={() => { setEstornando(null); recarregar() }} />}
+      {portal && c && <PortalLinks empresaId={c.clienteId} nomeEmpresa={nomeEmpresa(c.clienteId)} aoFechar={() => setPortal(false)} />}
       {novaNota && <NovaNota cobrancaId={id} aoFechar={() => setNovaNota(false)} aoSalvar={() => { setNovaNota(false); notas.recarregar() }} />}
     </div>
   )

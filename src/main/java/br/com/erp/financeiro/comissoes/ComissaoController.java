@@ -36,24 +36,28 @@ public class ComissaoController {
     this.comissoes = comissoes;
   }
 
+  @Operation(summary = "Regras de comissão")
   @GetMapping("/regras")
   @PreAuthorize("hasAuthority('financeiro.comissao.ver')")
   public Resposta<List<RegraSaida>> regras() {
     return Resposta.ok(comissoes.regras());
   }
 
+  @Operation(summary = "Criar regra de comissão")
   @PostMapping("/regras")
   @PreAuthorize("hasAuthority('financeiro.comissao.administrar')")
   public Resposta<RegraSaida> criarRegra(@Valid @RequestBody RegraEntrada e) {
     return Resposta.ok(comissoes.salvarRegra(null, e), "Regra de comissão criada.");
   }
 
+  @Operation(summary = "Editar regra de comissão")
   @PutMapping("/regras/{id}")
   @PreAuthorize("hasAuthority('financeiro.comissao.administrar')")
   public Resposta<RegraSaida> editarRegra(@PathVariable UUID id, @Valid @RequestBody RegraEntrada e) {
     return Resposta.ok(comissoes.salvarRegra(id, e), "Regra de comissão atualizada.");
   }
 
+  @Operation(summary = "Excluir regra de comissão")
   @DeleteMapping("/regras/{id}")
   @PreAuthorize("hasAuthority('financeiro.comissao.administrar')")
   public Resposta<Void> excluirRegra(@PathVariable UUID id) {
@@ -61,6 +65,7 @@ public class ComissaoController {
     return Resposta.ok(null, "Regra excluída; as comissões já apuradas continuam.");
   }
 
+  @Operation(summary = "Comissões apuradas (sem administrar, só as do próprio usuário)")
   @GetMapping
   @PreAuthorize("hasAuthority('financeiro.comissao.ver')")
   public Resposta<Pagina<ComissaoSaida>> listar(
@@ -87,6 +92,7 @@ public class ComissaoController {
     return Resposta.ok(f, f.contasPagar().size() + " conta(s) a pagar lançada(s), aguardando aprovação.");
   }
 
+  @Operation(summary = "Cancelar comissão a pagar")
   @PostMapping("/{id}/cancelar")
   @PreAuthorize("hasAuthority('financeiro.comissao.administrar')")
   public Resposta<Void> cancelar(@PathVariable UUID id) {

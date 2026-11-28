@@ -28,12 +28,14 @@ public class ConfiguracaoController {
     this.encargos = encargos;
   }
 
+  @Operation(summary = "Configurações do tenant (juros e multa automáticos)")
   @GetMapping
   @PreAuthorize("hasAuthority('financeiro.configuracao.administrar')")
   public Resposta<Configuracao> ver() {
     return Resposta.ok(configuracoes.atual());
   }
 
+  @Operation(summary = "Alterar configurações do tenant")
   @PutMapping
   @PreAuthorize("hasAuthority('financeiro.configuracao.administrar')")
   public Resposta<Configuracao> salvar(@Valid @RequestBody Configuracao c) {

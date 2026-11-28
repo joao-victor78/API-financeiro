@@ -1,7 +1,9 @@
 # Permissões e telas da V2
 
 As permissões abaixo são novas. Para valerem na plataforma, precisam ser cadastradas no catálogo do
-identity (`permissoes/financeiro.yaml` do `infra-integrador-2026`) e ligadas aos perfis. As telas novas
+identity (`permissoes/financeiro.yaml` do `infra-integrador-2026`) e ligadas aos perfis. A versão
+pronta para copiar, já com os perfis padrão, está em
+[docs/contratos/permissoes-financeiro.yaml](contratos/permissoes-financeiro.yaml). As telas novas
 precisam entrar no submenu do registro do módulo (`modulos/financeiro.json`). Até lá, só o token de
 desenvolvimento (`mvn -q compile exec:java@token`) as carrega.
 
@@ -31,6 +33,12 @@ Cada rota exige **uma** permissão (`hasAuthority`), como nas rotas da Fase 2.
 | `financeiro.configuracao.administrar` | Juros, multa, carência, tolerância da conciliação e alerta de consumo |
 | `financeiro.pagamento.estornar` | Estornar pagamento confirmado (total ou parcial) |
 | `financeiro.consumo.registrar` | Envio de consumo por integração (`POST /api/financeiro/consumos`, token de serviço) |
+| `financeiro.contapagar.editar` | Editar conta a pagar pendente ou aprovada (a aprovação cai e precisa ser refeita) |
+| `financeiro.contapagar.excluir` | Cancelar conta a pagar pendente ou aprovada (conta paga não cancela) |
+| `financeiro.portal.administrar` | Gerar, enviar por e-mail e revogar o link do portal do cliente (§46) |
+
+`financeiro.acessar` passa a valer também para VENDEDOR, que precisa do menu para ver as próprias
+comissões.
 
 ## Perfis de desenvolvimento (`EmitirToken`)
 
@@ -38,9 +46,9 @@ Cada rota exige **uma** permissão (`hasAuthority`), como nas rotas da Fase 2.
 |---|---|
 | ADMINISTRADOR | Todas |
 | GESTOR | Todas as de leitura + `margem.ver` |
-| FINANCEIRO | Leitura + `cadastro.administrar`, `documento.enviar`, `conciliacao.executar`, `margem.ver`, `comissao.administrar`, `notafiscal.registrar`, `contabilidade.fechar`, `pagamento.estornar` |
+| FINANCEIRO | Leitura + `cadastro.administrar`, `documento.enviar`, `conciliacao.executar`, `margem.ver`, `comissao.administrar`, `notafiscal.registrar`, `contabilidade.fechar`, `pagamento.estornar`, `contapagar.editar`, `contapagar.excluir`, `portal.administrar` |
 | CONTABILIDADE | `contabilidade.ver`, `contabilidade.analisar`, `documento.ver`, `notafiscal.ver`, `dre.ver`, `fluxocaixa.ver`, `conciliacao.ver`, `cadastro.ver` (sem contas a receber/pagar) |
-| VENDEDOR | `comissao.ver` (só as próprias) |
+| VENDEDOR | `acessar` e `comissao.ver` (só as próprias) |
 | TECNICO | Nenhuma (não vê margem) |
 
 "Leitura" = `cadastro.ver`, `documento.ver`, `conciliacao.ver`, `fluxocaixa.ver`, `dre.ver`, `comissao.ver`,
@@ -63,3 +71,7 @@ Rotas novas, na ordem do menu do front (`frontend/src/App.tsx`). As da Fase 2 co
 | `/configuracoes` | Configurações | `financeiro.configuracao.administrar` |
 
 A busca global também devolve notas fiscais, com rota `/notas-fiscais/{id}`.
+
+O portal do cliente (`/modulos/financeiro/portal#<token>`) não entra no submenu: é uma página
+pública, aberta fora da casca pelo link que o cliente recebe. O link é gerado no detalhe da cobrança
+(botão **Portal**).

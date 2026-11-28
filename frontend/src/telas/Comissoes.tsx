@@ -179,7 +179,7 @@ function FormularioRegra({ atual, aoFechar, aoSalvar }: { atual: Regra | null; a
           <FormField label="Tipo" required>
             <Select {...campo('beneficiarioTipo')}>{Object.entries(BENEFICIARIOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
           </FormField>
-          <CampoUuid label="Beneficiário específico (opcional)" valor={f.beneficiarioId} onChange={(v) => setF({ ...f, beneficiarioId: v })} />
+          <CampoUuid key={f.beneficiarioTipo} label="Beneficiário específico (opcional)" modulo={f.beneficiarioTipo === 'PARCEIRO' ? 'crm' : 'identity'} valor={f.beneficiarioId} onChange={(v) => setF({ ...f, beneficiarioId: v })} />
         </FormSection>
         <FormSection number={2} title="Como calcula">
           <FormField label="Base" required><Select {...campo('base')}>{Object.entries(BASES_COMISSAO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></FormField>
@@ -190,7 +190,7 @@ function FormularioRegra({ atual, aoFechar, aoSalvar }: { atual: Regra | null; a
           <FormField label="Prioridade" hint="Menor vale primeiro no empate"><Input type="number" min={0} max={9999} {...campo('prioridade')} /></FormField>
         </FormSection>
         <FormSection number={3} title="Filtro e vigência (opcional)">
-          <CampoUuid label="Só do serviço" valor={f.servicoId} onChange={(v) => setF({ ...f, servicoId: v })} />
+          <CampoUuid label="Só do serviço" modulo="produtos" valor={f.servicoId} onChange={(v) => setF({ ...f, servicoId: v })} />
           <FormField label="Só do fabricante"><Input maxLength={80} placeholder="Microsoft, Acronis…" {...campo('fabricante')} /></FormField>
           <FormField label="Vigente de"><Input type="date" {...campo('vigenciaInicio')} /></FormField>
           <FormField label="Vigente até"><Input type="date" {...campo('vigenciaFim')} /></FormField>

@@ -55,6 +55,7 @@ public class ConciliacaoController {
     }
   }
 
+  @Operation(summary = "Extratos OFX importados")
   @GetMapping("/extratos")
   @PreAuthorize("hasAuthority('financeiro.conciliacao.ver')")
   public Resposta<List<ExtratoSaida>> extratos() {
@@ -68,6 +69,7 @@ public class ConciliacaoController {
     return Resposta.ok(TransacaoSaida.de(conciliacao.registrar(e)), "Lançamento registrado.");
   }
 
+  @Operation(summary = "Transações bancárias importadas")
   @GetMapping("/transacoes")
   @PreAuthorize("hasAuthority('financeiro.conciliacao.ver')")
   public Resposta<Pagina<TransacaoSaida>> listar(
@@ -82,24 +84,28 @@ public class ConciliacaoController {
         Pagina.pedido(pagina, tamanho, Sort.by("data").descending().and(Sort.by("id")))));
   }
 
+  @Operation(summary = "Sugestões de conciliação para a transação")
   @GetMapping("/transacoes/{id}/sugestoes")
   @PreAuthorize("hasAuthority('financeiro.conciliacao.ver')")
   public Resposta<Sugestoes> sugestoes(@PathVariable UUID id) {
     return Resposta.ok(conciliacao.sugestoes(id));
   }
 
+  @Operation(summary = "Conciliar transação com pagamento ou conta a pagar")
   @PostMapping("/transacoes/{id}/conciliar")
   @PreAuthorize("hasAuthority('financeiro.conciliacao.executar')")
   public Resposta<TransacaoSaida> conciliar(@PathVariable UUID id, @RequestBody ConciliacaoEntrada e) {
     return Resposta.ok(TransacaoSaida.de(conciliacao.conciliar(id, e)), "Transação conciliada.");
   }
 
+  @Operation(summary = "Ignorar transação (tarifa, transferência entre contas)")
   @PostMapping("/transacoes/{id}/ignorar")
   @PreAuthorize("hasAuthority('financeiro.conciliacao.executar')")
   public Resposta<TransacaoSaida> ignorar(@PathVariable UUID id) {
     return Resposta.ok(TransacaoSaida.de(conciliacao.ignorar(id)), "Transação ignorada.");
   }
 
+  @Operation(summary = "Desfazer conciliação")
   @PostMapping("/transacoes/{id}/desfazer")
   @PreAuthorize("hasAuthority('financeiro.conciliacao.executar')")
   public Resposta<TransacaoSaida> desfazer(@PathVariable UUID id) {
@@ -114,6 +120,7 @@ public class ConciliacaoController {
     return Resposta.ok(Map.of("conciliadas", n), n + " transação(ões) conciliada(s).");
   }
 
+  @Operation(summary = "Resumo da conciliação por conta bancária")
   @GetMapping("/resumo")
   @PreAuthorize("hasAuthority('financeiro.conciliacao.ver')")
   public Resposta<List<ResumoConta>> resumo() {

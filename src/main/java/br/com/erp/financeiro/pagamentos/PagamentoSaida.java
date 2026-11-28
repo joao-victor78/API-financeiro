@@ -30,7 +30,8 @@ public record PagamentoSaida(
     UUID contaBancariaId,
     OffsetDateTime estornadoEm,
     BigDecimal valorEstornado,
-    String motivoEstorno) {
+    String motivoEstorno,
+    BigDecimal valorExcedente) {
 
   public static PagamentoSaida de(Pagamento p) {
     String qr = p.getPixCopiaCola() == null || !p.pendente() ? null
@@ -38,6 +39,7 @@ public record PagamentoSaida(
     return new PagamentoSaida(p.getId(), p.getCobrancaId(), p.getMeio(), p.getStatus(), p.getValor(),
         p.getPixCopiaCola(), qr, p.getBoletoUrl(), p.getBoletoLinhaDigitavel(), p.getLinkPagamento(),
         p.getExpiraEm(), p.getConfirmadoEm(), p.getComprovanteId(), p.getCreatedAt(),
-        p.getContaBancariaId(), p.getEstornadoEm(), p.getValorEstornado(), p.getMotivoEstorno());
+        p.getContaBancariaId(), p.getEstornadoEm(), p.getValorEstornado(), p.getMotivoEstorno(),
+        p.getValorExcedente());
   }
 }

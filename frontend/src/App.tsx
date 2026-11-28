@@ -19,6 +19,7 @@ import { DreTela } from '@/telas/Dre'
 import { FluxoCaixa } from '@/telas/FluxoCaixa'
 import { Inadimplencia } from '@/telas/Inadimplencia'
 import { NotasFiscais } from '@/telas/NotasFiscais'
+import { Portal } from '@/telas/Portal'
 import { Recorrencias } from '@/telas/Recorrencias'
 import { Regua } from '@/telas/Regua'
 import { Webhooks } from '@/telas/Webhooks'
@@ -44,6 +45,12 @@ const TELAS = [
 ]
 
 export function App() {
+  // Portal do cliente (§46): página pública, fora da casca e sem sessão da plataforma.
+  if (window.location.pathname.replace(/\/+$/, '').endsWith('/portal') && !estaEmbutido()) return <Portal />
+  return <Plataforma />
+}
+
+function Plataforma() {
   const [sessao, setSessao] = useState<Sessao | null>(sessaoAtual())
   useEffect(() => {
     const parar = aoMudarSessao(setSessao)

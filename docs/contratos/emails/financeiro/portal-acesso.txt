@@ -1,0 +1,10 @@
+Assunto: Suas cobranças — link de acesso ao portal
+
+Olá!
+
+Pelo link abaixo você vê as cobranças em aberto da sua empresa, gera o PIX e baixa o boleto, sem precisar de senha:
+
+{{link}}
+
+O link vale até {{validade}}. Não encaminhe esta mensagem: quem tiver o link consegue ver as cobranças.
+Se não reconhece este pedido, ignore este e-mail ou fale com o nosso financeiro.

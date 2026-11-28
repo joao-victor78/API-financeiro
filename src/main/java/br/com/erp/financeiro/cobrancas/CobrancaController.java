@@ -1,5 +1,6 @@
 package br.com.erp.financeiro.cobrancas;
 
+import io.swagger.v3.oas.annotations.Operation;
 import br.com.erp.financeiro.api.Pagina;
 import br.com.erp.financeiro.api.Resposta;
 import br.com.erp.financeiro.cobrancas.CobrancaDtos.BaixaManualEntrada;
@@ -115,6 +116,7 @@ public class CobrancaController {
     return Resposta.ok(CobrancaSaida.de(cobrancas.agendar(id, e.data()), relogio.hoje()), "Pagamento agendado.");
   }
 
+  @Operation(summary = "Desfazer o agendamento do pagamento")
   @DeleteMapping("/{id}/agendamento")
   @PreAuthorize("hasAuthority('financeiro.contareceber.editar')")
   public Resposta<CobrancaSaida> desagendar(@PathVariable UUID id) {

@@ -1,0 +1,177 @@
+# Permissões do Financeiro. Formato: modulo.recurso.acao (Contrato §5.1).
+modulo: financeiro
+permissoes:
+  - codigo: financeiro.acessar
+    descricao: Ver o módulo Financeiro no menu (VENDEDOR desde a V2, para ver as próprias comissões)
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO, CONTABILIDADE, VENDEDOR]
+
+  - codigo: financeiro.cobranca.ver_resumo
+    descricao: >-
+      Ver status e vencimento de cobranças, sem valor nem forma de pagamento — permissão
+      fraca (Contrato §9.3), usada pelo status financeiro exibido na ficha de empresa do
+      CRM (§10.4) e por outras telas de outros módulos
+    perfisPadrao: [ADMINISTRADOR, GESTOR, VENDEDOR, FINANCEIRO, CONTABILIDADE]
+
+  - codigo: financeiro.contareceber.ver
+    descricao: Ver cadastro completo de cobranças, com valor e forma de pagamento
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO]
+
+  - codigo: financeiro.contareceber.criar
+    descricao: Lançar cobrança avulsa
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.contareceber.editar
+    descricao: >-
+      Editar cobrança em aberto ou agendada; solicitar PIX, boleto ou link de cartão; registrar
+      baixa manual e promessa de pagamento
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.contareceber.excluir
+    descricao: Cancelar cobrança (soft delete)
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.contapagar.ver
+    descricao: Ver contas a pagar
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO]
+
+  - codigo: financeiro.contapagar.criar
+    descricao: Lançar conta a pagar e registrar o pagamento (baixa) de conta já aprovada
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.contapagar.editar
+    descricao: >-
+      Editar conta a pagar pendente ou aprovada (§25). Editar conta aprovada desfaz a aprovação, que
+      precisa ser refeita por quem tem financeiro.contapagar.aprovar (RN-11)
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.contapagar.excluir
+    descricao: Cancelar conta a pagar pendente ou aprovada (exclusão lógica); conta paga não cancela
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.contapagar.aprovar
+    descricao: Aprovar o pagamento de uma conta a pagar — distinto de quem lança (financeiro.contapagar.criar)
+    perfisPadrao: [ADMINISTRADOR, GESTOR]
+
+  - codigo: financeiro.recorrencia.ver
+    descricao: Ver regras de cobrança recorrente
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO]
+
+  - codigo: financeiro.recorrencia.administrar
+    descricao: Criar ou editar regra de cobrança recorrente e gerar a cobrança do ciclo manualmente
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.inadimplencia.ver
+    descricao: Ver o painel de inadimplência
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO]
+
+  - codigo: financeiro.regua.ver
+    descricao: Ver a configuração da régua de cobrança
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO]
+
+  - codigo: financeiro.regua.administrar
+    descricao: Configurar a régua de cobrança e rodar o job de atraso e régua do tenant
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.dashboard.ver
+    descricao: Ver o dashboard financeiro e o MRR
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO]
+
+  - codigo: financeiro.relatorio.exportar
+    descricao: Exportar relatórios financeiros em PDF, XLSX ou CSV
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO, CONTABILIDADE]
+
+  - codigo: financeiro.auditoria.ver
+    descricao: Consultar a auditoria das alterações do módulo (RF-13, RN-68)
+    perfisPadrao: [ADMINISTRADOR]
+
+  # ------------------------------------------------------------------ V2 (Prompt Mestre)
+
+  - codigo: financeiro.cadastro.ver
+    descricao: Ver categorias, centros de custo e contas bancárias e usá-los nos formulários (§23, §25)
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO, CONTABILIDADE]
+
+  - codigo: financeiro.cadastro.administrar
+    descricao: Criar, editar e excluir categorias, centros de custo e contas bancárias; criar o plano padrão
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.documento.ver
+    descricao: Baixar comprovantes, notas e extratos guardados na biblioteca de documentos (§95)
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO, CONTABILIDADE]
+
+  - codigo: financeiro.documento.enviar
+    descricao: Enviar arquivos para a biblioteca de documentos e anexá-los a contas e notas (§96)
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.conciliacao.ver
+    descricao: Ver extratos importados, transações bancárias e o resumo da conciliação (§32)
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO, CONTABILIDADE]
+
+  - codigo: financeiro.conciliacao.executar
+    descricao: Importar OFX, conciliar, ignorar, desfazer e rodar a conciliação automática (§32)
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.fluxocaixa.ver
+    descricao: Fluxo de caixa realizado e previsto (§23, §74)
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO, CONTABILIDADE]
+
+  - codigo: financeiro.dre.ver
+    descricao: DRE gerencial por competência ou caixa (§23)
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO, CONTABILIDADE]
+
+  - codigo: financeiro.margem.ver
+    descricao: >-
+      Ver custo dos itens da recorrência, margem por item e margem bruta no dashboard (§17, §69).
+      Técnico não vê margem (§3)
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO]
+
+  - codigo: financeiro.comissao.ver
+    descricao: Ver comissões. Sem financeiro.comissao.administrar, só as do próprio usuário (§71)
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO, VENDEDOR]
+
+  - codigo: financeiro.comissao.administrar
+    descricao: Regras de comissão, fechamento da competência (lança em contas a pagar) e cancelamento (§71)
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.notafiscal.ver
+    descricao: Ver notas fiscais emitidas e recebidas (§35)
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO, CONTABILIDADE]
+
+  - codigo: financeiro.notafiscal.registrar
+    descricao: Registrar e cancelar notas fiscais e anexar XML/PDF (§35)
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.contabilidade.ver
+    descricao: Portal da contabilidade, lançamentos, exportações e o fechamento contábil (§33–§37)
+    perfisPadrao: [ADMINISTRADOR, GESTOR, FINANCEIRO, CONTABILIDADE]
+
+  - codigo: financeiro.contabilidade.fechar
+    descricao: Lado do financeiro no fechamento — iniciar, marcar o checklist, pronto e enviar (§34)
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.contabilidade.analisar
+    descricao: Lado da contabilidade no fechamento — em análise, pendência e finalizar (§34)
+    perfisPadrao: [ADMINISTRADOR, CONTABILIDADE]
+
+  - codigo: financeiro.webhook.administrar
+    descricao: Central de webhooks de saída — assinaturas, segredo, teste e reenvio (§91)
+    perfisPadrao: [ADMINISTRADOR]
+
+  - codigo: financeiro.configuracao.administrar
+    descricao: Juros, multa, carência, tolerância da conciliação e alerta de consumo do tenant (§24)
+    perfisPadrao: [ADMINISTRADOR]
+
+  - codigo: financeiro.pagamento.estornar
+    descricao: Estornar pagamento confirmado, total ou parcial (§28)
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]
+
+  - codigo: financeiro.consumo.registrar
+    descricao: >-
+      Enviar consumo medido por integração (POST /api/financeiro/consumos), para ferramenta de
+      monitoramento ou outro módulo com token de serviço (§41)
+    perfisPadrao: [ADMINISTRADOR]
+
+  - codigo: financeiro.portal.administrar
+    descricao: >-
+      Gerar, enviar e revogar o link do portal do cliente de uma empresa (§46). Quem tem o link vê as
+      cobranças da empresa, gera PIX e boleto, sem login
+    perfisPadrao: [ADMINISTRADOR, FINANCEIRO]

@@ -39,6 +39,8 @@ export default defineConfig(({ mode }) => {
       // VITE_API_FINANCEIRO aponta a API do Financeiro direto (http://localhost:8085).
       proxy: {
         '/api/financeiro': { target: env.VITE_API_FINANCEIRO || gateway, changeOrigin: true },
+        // Portal do cliente e webhooks: rotas públicas do módulo
+        '/public/financeiro': { target: env.VITE_API_FINANCEIRO || gateway, changeOrigin: true },
         '/api': { target: gateway, changeOrigin: true },
       },
     },

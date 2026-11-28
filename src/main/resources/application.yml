@@ -86,6 +86,10 @@ server:
 
 financeiro:
   modulo: financeiro
+  # "desenvolvimento" libera atalhos locais (chave de criptografia fixa). Qualquer outro valor = produção.
+  ambiente: ${FINANCEIRO_AMBIENTE:producao}
+  # Quem pode informar o IP do cliente no X-Forwarded-For (o gateway da rede interna). Faixas CIDR.
+  proxies-confiaveis: ${PROXIES_CONFIAVEIS:127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7}
   jwt:
     jwks-uri: ${JWKS_URI:http://localhost:8081/api/identity/.well-known/jwks.json}
     # Só para desenvolvimento sem o identity no ar: chave pública PEM local (gerada por exec:java@chaves).
@@ -113,6 +117,9 @@ financeiro:
   # Segredos guardados no banco (segredo dos webhooks de saída): AES-256-GCM (§85)
   criptografia:
     chave: ${FINANCEIRO_CHAVE_CRIPTOGRAFIA:}
+  # Portal do cliente (§46): endereço público da página do portal; o token vai depois do "#".
+  portal:
+    url-base: ${PORTAL_URL_BASE:http://localhost:3005/modulos/financeiro/portal}
   webhooks-saida:
     permitir-http: ${WEBHOOKS_SAIDA_PERMITIR_HTTP:false}
     permitir-rede-interna: ${WEBHOOKS_SAIDA_PERMITIR_REDE_INTERNA:false}

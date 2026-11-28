@@ -9,7 +9,7 @@ API e front do módulo Financeiro do Projeto Integrador 2026, conforme a **EOR v
 | Front | React + Vite + Tailwind v4 (Design System da plataforma) · porta **3005** · servido em `/modulos/financeiro/` e embutido na casca por iframe |
 | Banco | PostgreSQL, schema `financeiro`; migrations com `own_financeiro`, aplicação com `usr_financeiro` |
 | Mensageria | RabbitMQ: publica em `financeiro.eventos`, pede timeline/notificação/e-mail em `identity.entrada` |
-| Contratos | `infra-integrador-2026/contratos/financeiro.yaml` (OpenAPI 0.4.0), `financeiro.asyncapi.yaml`, `financeiro.views.md` |
+| Contratos | `infra-integrador-2026/contratos/financeiro.yaml`, `financeiro.asyncapi.yaml`, `financeiro.views.md`. As versões novas (OpenAPI 0.5.0, AsyncAPI 0.4.0) estão em [docs/contratos/](docs/contratos/README.md), prontas para o PR no infra |
 
 ## O que está implementado
 
@@ -60,6 +60,24 @@ respostas da Fase 2 continuam iguais (campos novos só no fim), e os 56 testes d
 
 Permissões novas, perfis e rotas do submenu: [docs/permissoes-v2.md](docs/permissoes-v2.md).
 
+### Complemento: o que ainda faltava na matriz
+
+| § | Requisito | Onde (API) | Tela |
+|---|---|---|---|
+| 25 | Editar e cancelar conta a pagar. Editar conta aprovada desfaz a aprovação (RN-11) | `contaspagar/` | Contas a pagar |
+| 27 | PIX e boleto vencidos passam a `EXPIRADO` sozinhos (a cada 15 min) e são cancelados no provedor | `pagamentos/ExpiracaoJob` | — |
+| 29 | Pagamento acima do saldo: a cobrança recebe só o saldo, a diferença fica em `valorExcedente` (sem gerar comissão) e quem lançou é avisado | `cobrancas/CobrancaService#aplicarPagamentoConfirmado` | Contas a receber › Pagamentos |
+| 46 | Portal do cliente por link (sem login): cobranças, PIX e boleto. Link com prazo, revogável, enviado por e-mail | `portal/` | Contas a receber › Portal, página `/modulos/financeiro/portal` |
+| 84 | Webhooks de saída conectam no IP validado (contra DNS rebinding) e bloqueiam CGNAT e faixas reservadas | `webhooks/saida/DestinoSeguro`, `EnvioHttp` | — |
+| 85 | Chave de criptografia obrigatória fora do desenvolvimento | `seguranca/Cifra` | — |
+| 98 | Actuator recusa subir na mesma porta da API | `observabilidade/PortaDeGestao` | — |
+| — | `X-Forwarded-For` só vale vindo de proxy da rede interna (limite por IP e IP da auditoria) | `seguranca/ProxiesConfiaveis` | — |
+| — | `ordenar` em recorrências e auditoria (item 10 do checklist do contrato) | `recorrencias/`, `auditoria/` | — |
+| 104 | Telas escolhem empresa, serviço, usuário e contrato pela busca de cada módulo, sem digitar UUID | — | `components/referencia.tsx` |
+
+Rotas, permissões e eventos estão todos documentados em [docs/contratos/](docs/contratos/README.md),
+e o `ContratoOpenApiTest` falha se o código e o contrato divergirem.
+
 > **Asaas:** o adaptador segue a API v3 documentada, mas **ainda não foi validado no sandbox**. Antes de
 > usar em produção, teste PIX, boleto, cartão salvo, estorno e o webhook com uma conta de sandbox.
 > Sem `PROVEDOR_PAGAMENTO`, continua o provedor simulado.
@@ -68,6 +86,8 @@ Fora do escopo deste módulo: os demais módulos da plataforma (CRM, contratos, 
 emissão da nota na prefeitura/SEFAZ (o Financeiro registra a nota emitida pelo sistema fiscal).
 Conectores diretos para Alterdata, Domínio e similares aparecem como "previstos": o envio hoje é pelo
 pacote em arquivo (`ConectorArquivo`), que esses sistemas importam.
+WhatsApp na régua (§30) continua "canal indisponível": depende de a plataforma oferecer o canal em
+`identity.entrada`, como já faz com e-mail e notificação.
 
 ## Rodar na máquina
 
@@ -94,8 +114,12 @@ o broker voltar (três tentativas, com espera de 1, 5 e 25 minutos).
 
 Variáveis novas da V2 (todas com padrão que mantém o comportamento anterior): `ARMAZENAMENTO_*`, `S3_*`,
 `FINANCEIRO_CHAVE_CRIPTOGRAFIA`, `PROVEDOR_PAGAMENTO`, `ASAAS_*`, `WEBHOOKS_SAIDA_*`, `JOB_ENCARGOS_CRON` e
-`MANAGEMENT_PORT`. Estão comentadas no `.env.example`. Em produção, `FINANCEIRO_CHAVE_CRIPTOGRAFIA` é
-obrigatória (`openssl rand -base64 32`); sem ela a API usa uma chave de desenvolvimento e avisa no log.
+`MANAGEMENT_PORT`; do complemento, `FINANCEIRO_AMBIENTE`, `PORTAL_URL_BASE` e `PROXIES_CONFIAVEIS`. Estão
+comentadas no `.env.example`.
+
+> **`FINANCEIRO_CHAVE_CRIPTOGRAFIA` é obrigatória** (`openssl rand -base64 32`): sem ela a API não sobe.
+> Na máquina local, `FINANCEIRO_AMBIENTE=desenvolvimento` (já no `.env.example`) libera uma chave fixa de
+> desenvolvimento. Quem já tem um `.env` antigo precisa acrescentar essa linha.
 
 Saúde e métricas: `http://localhost:9085/actuator/health` e `/actuator/prometheus` (porta
 `MANAGEMENT_PORT`, só para a rede interna).
@@ -109,7 +133,7 @@ As imagens `ghcr.io/joao-victor78/financeiro` e `financeiro-front` são publicad
 ## Testes
 
 ```bash
-mvn verify    # 74 testes: cada critério de aceite da EOR (DADO QUE / QUANDO / ENTÃO), 401, 403, isolamento entre tenants, e os fluxos da V2
+mvn verify    # 92 testes: cada critério de aceite da EOR (DADO QUE / QUANDO / ENTÃO), 401, 403, isolamento entre tenants, os fluxos da V2 e do complemento, e o contrato OpenAPI
 ```
 
 O JaCoCo do `mvn verify` precisa do JDK 21 (o da CI). Em JDK mais novo, rode `mvn test -Djacoco.skip=true`.

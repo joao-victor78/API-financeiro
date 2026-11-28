@@ -81,6 +81,7 @@ public abstract class TesteBase {
     r.add("financeiro.jwt.chave-publica-arquivo", () -> "");
     r.add("logging.structured.format.console", () -> "");
     r.add("ENV_FILE", () -> "nao-existe.env");
+    r.add("financeiro.ambiente", () -> "desenvolvimento");
     // V2: documentos num diretório temporário; webhooks de saída para um servidor local do teste
     r.add("financeiro.armazenamento.diretorio", () -> System.getProperty("java.io.tmpdir") + "/financeiro-testes-documentos");
     r.add("financeiro.webhooks-saida.permitir-http", () -> "true");

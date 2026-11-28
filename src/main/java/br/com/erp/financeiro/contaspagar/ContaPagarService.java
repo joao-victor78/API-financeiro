@@ -100,6 +100,44 @@ public class ContaPagarService {
     return c;
   }
 
+  /** §25: editar conta pendente ou aprovada; a aprovação cai e a conta volta a PENDENTE. */
+  @Transactional
+  public ContaPagar editar(UUID id, ContaPagarEntrada e) {
+    ContaPagar c = obter(id);
+    if (!c.editavel()) {
+      throw ApiException.conflito("EDICAO_NAO_PERMITIDA", "Conta " + c.getStatus() + " não pode ser editada.");
+    }
+    String competencia = Competencia.de(e.competencia());
+    periodos.exigirAberto(c.getCompetencia());
+    periodos.exigirAberto(competencia);
+    CategoriaFinanceira categoria = cadastros.categoriaParaUso(e.categoriaId(), CategoriaFinanceira.Tipo.DESPESA, "categoriaId");
+    CentroCusto centro = cadastros.centroParaUso(e.centroCustoId(), "centroCustoId");
+    cadastros.contaParaUso(e.contaBancariaId(), "contaBancariaId");
+    Documento doc = e.documentoId() == null || e.documentoId().equals(c.getDocumentoId()) ? null
+        : documentos.paraVincular(e.documentoId(), "documentoId");
+    Map<String, Object> antes = c.instantaneo();
+    boolean desaprovou = c.editar(e.fornecedorNome().trim(), vazioNulo(e.fornecedorDocumento()), vazioNulo(e.categoria()),
+        vazioNulo(e.centroCusto()), competencia, e.vencimento(), e.valor(), vazioNulo(e.documento()), vazioNulo(e.observacoes()));
+    c.classificar(e.categoriaId(), categoria == null ? null : categoria.getNome(), e.centroCustoId(),
+        centro == null ? null : centro.rotulo(), e.contaBancariaId(), e.documentoId() != null ? e.documentoId() : c.getDocumentoId());
+    if (doc != null) documentos.vincular(doc, ENTIDADE, c.getId());
+    auditoria.registrar(desaprovou ? "EDITAR_E_DESAPROVAR" : "EDITAR", ENTIDADE, c.getId(), antes, c.instantaneo());
+    return c;
+  }
+
+  /** §25: cancelar (exclusão lógica). Conta já paga não cancela: o dinheiro saiu. */
+  @Transactional
+  public void cancelar(UUID id) {
+    ContaPagar c = obter(id);
+    if (!c.editavel()) {
+      throw ApiException.conflito("CANCELAMENTO_NAO_PERMITIDO", "Só conta PENDENTE ou APROVADA pode ser cancelada (está " + c.getStatus() + ").");
+    }
+    periodos.exigirAberto(c.getCompetencia());
+    Map<String, Object> antes = c.instantaneo();
+    c.cancelar();
+    auditoria.registrar("CANCELAR", ENTIDADE, c.getId(), antes, c.instantaneo());
+  }
+
   @Transactional
   public ContaPagar aprovar(UUID id) {
     ContaPagar c = obter(id);

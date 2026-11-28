@@ -1,5 +1,6 @@
 package br.com.erp.financeiro.webhooks.saida;
 
+import io.swagger.v3.oas.annotations.Operation;
 import br.com.erp.financeiro.api.Resposta;
 import br.com.erp.financeiro.webhooks.saida.WebhookSaidaService.AssinaturaEntrada;
 import br.com.erp.financeiro.webhooks.saida.WebhookSaidaService.AssinaturaSaida;
@@ -32,36 +33,42 @@ public class WebhookSaidaController {
     this.webhooks = webhooks;
   }
 
+  @Operation(summary = "Eventos que podem ser assinados")
   @GetMapping("/eventos")
   @PreAuthorize("hasAuthority('financeiro.webhook.administrar')")
   public Resposta<List<Evento>> eventos() {
     return Resposta.ok(webhooks.eventosDisponiveis());
   }
 
+  @Operation(summary = "Assinaturas de webhooks de saída")
   @GetMapping
   @PreAuthorize("hasAuthority('financeiro.webhook.administrar')")
   public Resposta<List<AssinaturaSaida>> listar() {
     return Resposta.ok(webhooks.listar());
   }
 
+  @Operation(summary = "Criar assinatura de webhook de saída (o segredo aparece uma vez)")
   @PostMapping
   @PreAuthorize("hasAuthority('financeiro.webhook.administrar')")
   public Resposta<AssinaturaSaida> criar(@Valid @RequestBody AssinaturaEntrada e) {
     return Resposta.ok(webhooks.criar(e), "Webhook criado. Guarde o segredo: ele não será mostrado de novo.");
   }
 
+  @Operation(summary = "Editar assinatura de webhook")
   @PutMapping("/{id}")
   @PreAuthorize("hasAuthority('financeiro.webhook.administrar')")
   public Resposta<AssinaturaSaida> editar(@PathVariable UUID id, @Valid @RequestBody AssinaturaEntrada e) {
     return Resposta.ok(webhooks.editar(id, e), "Webhook atualizado.");
   }
 
+  @Operation(summary = "Trocar o segredo da assinatura")
   @PostMapping("/{id}/segredo")
   @PreAuthorize("hasAuthority('financeiro.webhook.administrar')")
   public Resposta<AssinaturaSaida> trocarSegredo(@PathVariable UUID id) {
     return Resposta.ok(webhooks.trocarSegredo(id), "Segredo trocado. Atualize o destino com o novo valor.");
   }
 
+  @Operation(summary = "Excluir assinatura de webhook")
   @DeleteMapping("/{id}")
   @PreAuthorize("hasAuthority('financeiro.webhook.administrar')")
   public Resposta<Void> excluir(@PathVariable UUID id) {
@@ -69,6 +76,7 @@ public class WebhookSaidaController {
     return Resposta.ok(null, "Webhook excluído.");
   }
 
+  @Operation(summary = "Enviar entrega de teste")
   @PostMapping("/{id}/teste")
   @PreAuthorize("hasAuthority('financeiro.webhook.administrar')")
   public Resposta<Entrega> testar(@PathVariable UUID id) {
@@ -76,12 +84,14 @@ public class WebhookSaidaController {
     return Resposta.ok(e, "ENTREGUE".equals(e.status()) ? "Teste entregue." : "Teste não entregue: " + e.ultimoErro());
   }
 
+  @Operation(summary = "Entregas de webhooks de saída")
   @GetMapping("/entregas")
   @PreAuthorize("hasAuthority('financeiro.webhook.administrar')")
   public Resposta<List<Entrega>> entregas(@RequestParam(required = false) UUID assinaturaId, @RequestParam(required = false) String status) {
     return Resposta.ok(webhooks.entregas(assinaturaId, status));
   }
 
+  @Operation(summary = "Reenviar entrega que falhou")
   @PostMapping("/entregas/{id}/reenviar")
   @PreAuthorize("hasAuthority('financeiro.webhook.administrar')")
   public Resposta<Void> reenviar(@PathVariable UUID id) {
