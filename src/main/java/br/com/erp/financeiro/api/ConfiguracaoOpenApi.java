@@ -25,4 +25,39 @@ public class ConfiguracaoOpenApi {
             new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))
         .addSecurityItem(new SecurityRequirement().addList("bearerJwt"));
   }
+
+  /**
+   * Publica a permissão de cada rota a partir do próprio @PreAuthorize (x-permissao e "Exige ..." na
+   * descrição), para a documentação nunca divergir do que o código cobra. Rotas /public/** saem sem
+   * segurança: o webhook é validado pela assinatura e o portal pelo token do link.
+   */
+  @Bean
+  org.springdoc.core.customizers.OperationCustomizer permissaoDaRota() {
+    return (operacao, metodo) -> {
+      org.springframework.security.access.prepost.PreAuthorize regra =
+          org.springframework.core.annotation.AnnotatedElementUtils.findMergedAnnotation(metodo.getMethod(),
+              org.springframework.security.access.prepost.PreAuthorize.class);
+      if (regra != null) {
+        java.util.List<String> perms = br.com.erp.financeiro.seguranca.PermissaoAntesDoCorpo.exigidas(regra.value());
+        if (!perms.isEmpty()) {
+          operacao.addExtension("x-permissao", perms.size() == 1 ? perms.get(0) : perms);
+          String exige = "Exige " + String.join(" e ", perms.stream().map(x -> "`" + x + "`").toList()) + ".";
+          operacao.setDescription(operacao.getDescription() == null ? exige : exige + " " + operacao.getDescription());
+        }
+      }
+      org.springframework.web.bind.annotation.RequestMapping base = metodo.getBeanType()
+          .getAnnotation(org.springframework.web.bind.annotation.RequestMapping.class);
+      if (base != null && java.util.Arrays.stream(base.value()).anyMatch(v -> v.startsWith("/public/"))
+          || java.util.Arrays.stream(caminhos(metodo)).anyMatch(v -> v.startsWith("/public/"))) {
+        operacao.setSecurity(java.util.List.of());
+      }
+      return operacao;
+    };
+  }
+
+  private static String[] caminhos(org.springframework.web.method.HandlerMethod metodo) {
+    org.springframework.web.bind.annotation.RequestMapping m = org.springframework.core.annotation.AnnotatedElementUtils
+        .findMergedAnnotation(metodo.getMethod(), org.springframework.web.bind.annotation.RequestMapping.class);
+    return m == null ? new String[0] : m.path();
+  }
 }

@@ -54,6 +54,9 @@ public class Pagamento extends EntidadeBase {
   @Column(name = "expira_em")
   private OffsetDateTime expiraEm;
 
+  @Column(name = "valor_excedente")
+  private BigDecimal valorExcedente;
+
   @Column(name = "confirmado_em")
   private OffsetDateTime confirmadoEm;
 
@@ -155,6 +158,20 @@ public class Pagamento extends EntidadeBase {
 
   public void expirar() {
     status = StatusPagamento.EXPIRADO;
+  }
+
+  /** Parte do valor recebido acima do saldo da cobrança (não baixa a cobrança nem gera comissão). */
+  public void registrarExcedente(BigDecimal excedente) {
+    valorExcedente = excedente == null || excedente.signum() <= 0 ? null : Dinheiro.de(excedente);
+  }
+
+  public BigDecimal getValorExcedente() {
+    return valorExcedente;
+  }
+
+  /** Quanto deste pagamento abateu a cobrança: valor recebido menos o excedente. */
+  public BigDecimal valorAplicado() {
+    return valorExcedente == null ? valor : Dinheiro.de(valor.subtract(valorExcedente));
   }
 
   public boolean pendente() {

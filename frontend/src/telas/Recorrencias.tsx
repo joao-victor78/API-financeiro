@@ -8,6 +8,7 @@ import { useAcao, useDados, usePermissao } from '@/lib/hooks'
 import { brl, competencia, curto, data, dataHora, FORMAS, INDICES, mesAtual, numero, PERIODICIDADES, pct } from '@/lib/formato'
 import { api, type Pagina } from '@/plataforma/api'
 import { CampoUuid } from './Cobrancas'
+import { CampoReferencia, lembrarNome } from '@/components/referencia'
 
 interface Item {
   servicoId: string
@@ -22,6 +23,14 @@ interface Item {
   fabricante?: string | null
   margemPercentual?: number | null
   total?: number
+}
+
+/** Resumo do item no Produtos (contratos/produtos.yaml, ResumoItem). */
+interface ResumoProduto {
+  id: string
+  nome: string
+  unidade: string
+  precoVenda?: number | null
 }
 
 interface Regra {
@@ -194,6 +203,24 @@ function FormularioDeRegra({ atual, aoFechar, aoSalvar }: { atual: Regra | null;
   const total = itens.reduce((s, i) => s + Number(i.quantidade || 0) * Number(i.valorUnitario || 0), 0)
   const custo = itens.reduce((s, i) => s + Number(i.quantidade || 0) * Number(i.custoUnitario || 0), 0)
   const alterar = (idx: number, campo: keyof Item, valor: string) => setItens(itens.map((it, i) => (i === idx ? { ...it, [campo]: valor } : it)))
+  /** Serviço escolhido no Produtos: preenche descrição, unidade e preço de venda quando ainda vazios. */
+  const escolherServico = (idx: number, id: string) => {
+    setItens((atuais) => atuais.map((it, i) => (i === idx ? { ...it, servicoId: id } : it)))
+    if (!id) return
+    api<ResumoProduto[]>('/api/produtos/itens/resumo', { query: { ids: id }, timeoutMs: 3000 })
+      .then((r) => {
+        const p = (r.data ?? []).find((x) => x.id === id)
+        if (!p) return
+        lembrarNome(id, p.nome)
+        setItens((atuais) => atuais.map((it, i) => (i !== idx ? it : {
+          ...it,
+          descricao: it.descricao || p.nome,
+          unidade: it.unidade && it.unidade !== 'UN' ? it.unidade : (p.unidade || it.unidade),
+          valorUnitario: it.valorUnitario !== '' && it.valorUnitario != null ? it.valorUnitario : (p.precoVenda ?? ''),
+        })))
+      })
+      .catch(() => { /* sem o Produtos, o usuário preenche à mão */ })
+  }
   const categorias = cad.categorias.filter((c) => c.tipo === 'RECEITA' && (c.ativa || c.id === f.categoriaId))
   const centros = cad.centros.filter((c) => c.ativo || c.id === f.centroCustoId)
 
@@ -219,8 +246,8 @@ function FormularioDeRegra({ atual, aoFechar, aoSalvar }: { atual: Regra | null;
         <Button variant="outline" onClick={aoFechar}>Cancelar</Button><Button type="submit" form="form-regra" loading={ocupado}>Salvar regra</Button></>}>
       <form id="form-regra" onSubmit={salvar}>
         <FormSection number={1} title="Empresa e contrato">
-          <CampoUuid label="Empresa (id do CRM)" required valor={f.clienteId} onChange={(v) => setF({ ...f, clienteId: v })} />
-          <CampoUuid label="Contrato (opcional)" valor={f.contratoId} onChange={(v) => setF({ ...f, contratoId: v })} />
+          <CampoUuid label="Empresa" modulo="crm" required valor={f.clienteId} onChange={(v) => setF({ ...f, clienteId: v })} />
+          <CampoUuid label="Contrato (opcional)" modulo="contratos" valor={f.contratoId} onChange={(v) => setF({ ...f, contratoId: v })} />
           <FormField label="Descrição" colSpan={2}><Input maxLength={200} placeholder="Plano gerenciado" value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} /></FormField>
         </FormSection>
         <FormSection number={2} title="Ciclo">
@@ -245,12 +272,8 @@ function FormularioDeRegra({ atual, aoFechar, aoSalvar }: { atual: Regra | null;
             {itens.map((it, i) => (
               <div key={i} className="rounded-lg border border-borda p-3">
                 <div className="grid grid-cols-2 items-end gap-2 md:grid-cols-[2fr_2fr_1fr_1fr_1fr_1fr_auto]">
-                  <FormField label="Serviço (id)" required>
-                    <div className="flex gap-1">
-                      <Input required value={it.servicoId} onChange={(e) => alterar(i, 'servicoId', e.target.value.trim())} className="flex-1 font-mono text-xs" placeholder="UUID de Produtos e Serviços" />
-                      <Button variant="ghost" size="sm" onClick={() => alterar(i, 'servicoId', crypto.randomUUID())} title="Gerar id">⟳</Button>
-                    </div>
-                  </FormField>
+                  <CampoReferencia label="Serviço" modulo="produtos" required valor={it.servicoId} nome={it.descricao || null}
+                    onChange={(id) => escolherServico(i, id)} />
                   <FormField label="Descrição" required><Input required maxLength={200} value={it.descricao} onChange={(e) => alterar(i, 'descricao', e.target.value)} /></FormField>
                   <FormField label="Qtd." required><Input type="number" step="0.001" min="0.001" required value={it.quantidade} onChange={(e) => alterar(i, 'quantidade', e.target.value)} /></FormField>
                   <FormField label="Unid." required><Input required maxLength={20} value={it.unidade} onChange={(e) => alterar(i, 'unidade', e.target.value)} /></FormField>
@@ -315,9 +338,9 @@ function FormularioDeRegra({ atual, aoFechar, aoSalvar }: { atual: Regra | null;
           </FormSection>
         )}
         <FormSection number={categorias.length > 0 || centros.length > 0 ? 6 : 5} title="Comissão (opcional)">
-          <CampoUuid label="Vendedor (id do usuário)" valor={f.vendedorId} onChange={(v) => setF({ ...f, vendedorId: v })} />
-          <CampoUuid label="SDR" valor={f.sdrId} onChange={(v) => setF({ ...f, sdrId: v })} />
-          <CampoUuid label="Parceiro" valor={f.parceiroId} onChange={(v) => setF({ ...f, parceiroId: v })} />
+          <CampoUuid label="Vendedor" modulo="identity" valor={f.vendedorId} onChange={(v) => setF({ ...f, vendedorId: v })} />
+          <CampoUuid label="SDR" modulo="identity" valor={f.sdrId} onChange={(v) => setF({ ...f, sdrId: v })} />
+          <CampoUuid label="Parceiro" modulo="crm" valor={f.parceiroId} onChange={(v) => setF({ ...f, parceiroId: v })} />
         </FormSection>
       </form>
     </Modal>

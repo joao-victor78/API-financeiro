@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Check, Plus, Wallet } from 'lucide-react'
+import { Check, Pencil, Plus, Trash2, Wallet } from 'lucide-react'
 import { Button, FilterBar, FormField, FormSection, Input, Modal, PageHeader, Pagination, Select } from '@/components/ui'
 import { BaixarDocumento, BotoesExportar, Conteudo, EnviarDocumento, linha, Status, Tabela, Td, Th } from '@/components/modulo'
 import { useCadastros } from '@/lib/cadastros'
@@ -17,6 +17,7 @@ interface ContaPagar {
   vencimento: string
   valor: number
   documento: string | null
+  observacoes?: string | null
   status: string
   aprovadoPor: string | null
   aprovadoEm: string | null
@@ -38,11 +39,15 @@ export function ContasPagar(_: { detalhe?: string }) {
   const lista = useDados<Pagina<ContaPagar>>('/contas-pagar', query)
   const { executar, ocupado } = useAcao()
   const [nova, setNova] = useState(false)
+  const [editando, setEditando] = useState<ContaPagar | null>(null)
   const [pagando, setPagando] = useState<ContaPagar | null>(null)
   const podeAnexar = tem('financeiro.contapagar.criar') && tem('financeiro.documento.enviar')
 
   const aprovar = (c: ContaPagar) => confirm(`Aprovar o pagamento de ${brl(c.valor)} a ${c.fornecedorNome}? A aprovação fica registrada com seu usuário.`)
     && executar(() => api(`/contas-pagar/${c.id}/aprovar`, { method: 'PATCH' }), lista.recarregar)
+  const cancelar = (c: ContaPagar) => confirm(`Cancelar a conta de ${brl(c.valor)} a ${c.fornecedorNome}?`)
+    && executar(() => api(`/contas-pagar/${c.id}`, { method: 'DELETE' }), lista.recarregar)
+  const editavel = (c: ContaPagar) => c.status === 'PENDENTE' || c.status === 'APROVADA'
   const anexar = (c: ContaPagar, documentoId: string) =>
     executar(() => api(`/contas-pagar/${c.id}/documento`, { method: 'PUT', body: { documentoId } }), lista.recarregar)
 
@@ -110,6 +115,12 @@ export function ContasPagar(_: { detalhe?: string }) {
                         {!c.documentoId && podeAnexar && c.status !== 'CANCELADA' && (
                           <EnviarDocumento categoria="COMPROVANTE" rotulo="Anexar" aoEnviar={(id) => void anexar(c, id)} />
                         )}
+                        {editavel(c) && tem('financeiro.contapagar.editar') && (
+                          <Button size="sm" variant="ghost" aria-label={`Editar conta de ${c.fornecedorNome}`} onClick={() => setEditando(c)}><Pencil aria-hidden className="size-3.5" /></Button>
+                        )}
+                        {editavel(c) && tem('financeiro.contapagar.excluir') && (
+                          <Button size="sm" variant="ghost" aria-label={`Cancelar conta de ${c.fornecedorNome}`} disabled={ocupado} onClick={() => cancelar(c)}><Trash2 aria-hidden className="size-3.5" /></Button>
+                        )}
                         {c.status === 'PENDENTE' && tem('financeiro.contapagar.aprovar') && (
                           <Button size="sm" disabled={ocupado} onClick={() => aprovar(c)}><Check aria-hidden className="size-3.5" /> Aprovar</Button>
                         )}
@@ -128,26 +139,30 @@ export function ContasPagar(_: { detalhe?: string }) {
       </div>
 
       {nova && <NovaConta aoFechar={() => setNova(false)} aoSalvar={() => { setNova(false); lista.recarregar() }} />}
+      {editando && <NovaConta atual={editando} aoFechar={() => setEditando(null)} aoSalvar={() => { setEditando(null); lista.recarregar() }} />}
       {pagando && <RegistrarPagamento conta={pagando} aoFechar={() => setPagando(null)} aoSalvar={() => { setPagando(null); lista.recarregar() }} />}
     </>
   )
 }
 
-function NovaConta({ aoFechar, aoSalvar }: { aoFechar: () => void; aoSalvar: () => void }) {
+/** Lançar ou editar. Editar conta aprovada desfaz a aprovação (RN-11): o aviso aparece no formulário. */
+function NovaConta({ atual, aoFechar, aoSalvar }: { atual?: ContaPagar; aoFechar: () => void; aoSalvar: () => void }) {
   const { tem } = usePermissao()
   const cad = useCadastros()
   const { executar, ocupado } = useAcao()
-  const [f, setF] = useState({ fornecedorNome: '', fornecedorDocumento: '', categoria: '', centroCusto: '', competencia: hoje().slice(0, 7),
-    vencimento: '', valor: '', documento: '', observacoes: '', categoriaId: '', centroCustoId: '', contaBancariaId: '', documentoId: '' })
+  const [f, setF] = useState({ fornecedorNome: atual?.fornecedorNome ?? '', fornecedorDocumento: atual?.fornecedorDocumento ?? '',
+    categoria: atual?.categoria ?? '', centroCusto: atual?.centroCusto ?? '', competencia: atual ? atual.competencia.slice(0, 7) : hoje().slice(0, 7),
+    vencimento: atual?.vencimento ?? '', valor: atual ? String(atual.valor) : '', documento: atual?.documento ?? '', observacoes: atual?.observacoes ?? '',
+    categoriaId: atual?.categoriaId ?? '', centroCustoId: atual?.centroCustoId ?? '', contaBancariaId: atual?.contaBancariaId ?? '', documentoId: atual?.documentoId ?? '' })
   const campo = (k: keyof typeof f) => ({ value: f[k], onChange: (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value }) })
-  const categorias = cad.categorias.filter((c) => c.tipo === 'DESPESA' && c.ativa)
-  const centros = cad.centros.filter((c) => c.ativo)
-  const contas = cad.contas.filter((c) => c.ativa)
+  const categorias = cad.categorias.filter((c) => c.tipo === 'DESPESA' && (c.ativa || c.id === f.categoriaId))
+  const centros = cad.centros.filter((c) => c.ativo || c.id === f.centroCustoId)
+  const contas = cad.contas.filter((c) => c.ativa || c.id === f.contaBancariaId)
   const salvar = (e: FormEvent) => {
     e.preventDefault()
     const nulo = (s: string) => s || null
-    void executar(() => api('/contas-pagar', {
-      method: 'POST',
+    void executar(() => api(atual ? `/contas-pagar/${atual.id}` : '/contas-pagar', {
+      method: atual ? 'PUT' : 'POST',
       body: {
         ...f, competencia: `${f.competencia}-01`, categoriaId: nulo(f.categoriaId), centroCustoId: nulo(f.centroCustoId),
         contaBancariaId: nulo(f.contaBancariaId), documentoId: nulo(f.documentoId),
@@ -155,9 +170,14 @@ function NovaConta({ aoFechar, aoSalvar }: { aoFechar: () => void; aoSalvar: () 
     }), aoSalvar)
   }
   return (
-    <Modal open onClose={aoFechar} title="Nova conta a pagar"
-      footer={<><Button variant="outline" onClick={aoFechar}>Cancelar</Button><Button type="submit" form="form-conta" loading={ocupado}>Lançar</Button></>}>
+    <Modal open onClose={aoFechar} title={atual ? 'Editar conta a pagar' : 'Nova conta a pagar'}
+      footer={<><Button variant="outline" onClick={aoFechar}>Cancelar</Button><Button type="submit" form="form-conta" loading={ocupado}>{atual ? 'Salvar' : 'Lançar'}</Button></>}>
       <form id="form-conta" onSubmit={salvar}>
+        {atual?.status === 'APROVADA' && (
+          <p role="note" className="mb-4 rounded-md bg-yellow-50 p-3 text-sm text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200">
+            Esta conta já foi aprovada. Ao salvar, ela volta a pendente e precisa ser aprovada de novo.
+          </p>
+        )}
         <FormSection number={1} title="Fornecedor">
           <FormField label="Nome" required colSpan={2}><Input required maxLength={150} {...campo('fornecedorNome')} /></FormField>
           <FormField label="CNPJ/CPF"><Input maxLength={18} {...campo('fornecedorDocumento')} /></FormField>

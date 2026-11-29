@@ -59,6 +59,11 @@ public class AuditoriaService {
 
   @Transactional(readOnly = true)
   public Pagina<Registro> listar(String entidade, UUID registroId, int pagina, int tamanho) {
+    return listar(entidade, registroId, pagina, tamanho, false);
+  }
+
+  @Transactional(readOnly = true)
+  public Pagina<Registro> listar(String entidade, UUID registroId, int pagina, int tamanho, boolean crescente) {
     StringBuilder where = new StringBuilder(" WHERE tenant_id = ?");
     List<Object> args = new ArrayList<>(List.of(TenantContexto.exigir()));
     if (entidade != null && !entidade.isBlank()) {
@@ -74,7 +79,7 @@ public class AuditoriaService {
     argsPagina.add(tamanho);
     argsPagina.add((long) pagina * tamanho);
     List<Registro> itens = jdbc.query("SELECT * FROM financeiro.auditoria" + where
-        + " ORDER BY data_hora DESC, id LIMIT ? OFFSET ?", (rs, i) -> new Registro(
+        + " ORDER BY data_hora " + (crescente ? "ASC" : "DESC") + ", id LIMIT ? OFFSET ?", (rs, i) -> new Registro(
             rs.getObject("id", UUID.class), rs.getObject("usuario_id", UUID.class), rs.getString("servico"),
             rs.getString("ip"), rs.getTimestamp("data_hora").toInstant().atOffset(ZoneOffset.UTC),
             rs.getString("acao"), rs.getString("entidade"), rs.getObject("registro_id", UUID.class),

@@ -67,42 +67,49 @@ public class ContabilidadeController {
 
   public record StatusEntrada(@NotNull(message = "obrigatório") FechamentoContabil.Status status, String pendencias) {}
 
+  @Operation(summary = "Fechamentos contábeis por competência")
   @GetMapping("/fechamentos")
   @PreAuthorize("hasAuthority('financeiro.contabilidade.ver')")
   public Resposta<List<FechamentoSaida>> fechamentos() {
     return Resposta.ok(contabilidade.fechamentos());
   }
 
+  @Operation(summary = "Fechamento da competência, com checklist e diagnóstico")
   @GetMapping("/fechamentos/{competencia}")
   @PreAuthorize("hasAuthority('financeiro.contabilidade.ver')")
   public Resposta<FechamentoSaida> fechamento(@PathVariable String competencia) {
     return Resposta.ok(contabilidade.fechamento(mes(competencia)));
   }
 
+  @Operation(summary = "Iniciar o fechamento da competência")
   @PostMapping("/fechamentos/{competencia}/iniciar")
   @PreAuthorize("hasAuthority('financeiro.contabilidade.ver')")
   public Resposta<FechamentoSaida> iniciar(@PathVariable String competencia) {
     return Resposta.ok(contabilidade.iniciar(mes(competencia)), "Fechamento iniciado: em conferência.");
   }
 
+  @Operation(summary = "Marcar item do checklist do fechamento")
   @PutMapping("/fechamentos/{competencia}/itens/{item}")
   @PreAuthorize("hasAuthority('financeiro.contabilidade.ver')")
   public Resposta<FechamentoSaida> marcar(@PathVariable String competencia, @PathVariable Item item, @Valid @RequestBody ItemEntrada e) {
     return Resposta.ok(contabilidade.marcar(mes(competencia), item, e.concluido(), e.observacao()));
   }
 
+  @Operation(summary = "Mudar o status do fechamento (pronto, enviado, em análise, pendência, finalizado)")
   @PatchMapping("/fechamentos/{competencia}/status")
   @PreAuthorize("hasAuthority('financeiro.contabilidade.ver')")
   public Resposta<FechamentoSaida> status(@PathVariable String competencia, @Valid @RequestBody StatusEntrada e) {
     return Resposta.ok(contabilidade.mudarStatus(mes(competencia), e.status(), e.pendencias()), "Fechamento: " + e.status() + ".");
   }
 
+  @Operation(summary = "Conectores contábeis disponíveis e previstos")
   @GetMapping("/integracoes")
   @PreAuthorize("hasAuthority('financeiro.contabilidade.ver')")
   public Resposta<List<Integracao>> integracoes() {
     return Resposta.ok(contabilidade.integracoes());
   }
 
+  @Operation(summary = "Lançamentos contábeis (débito e crédito) da competência")
   @GetMapping("/lancamentos")
   @PreAuthorize("hasAuthority('financeiro.contabilidade.ver')")
   public Resposta<List<Lancamento>> lancamentos(@RequestParam String competencia) {

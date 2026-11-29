@@ -1,5 +1,6 @@
 package br.com.erp.financeiro.gerencial;
 
+import io.swagger.v3.oas.annotations.Operation;
 import br.com.erp.financeiro.api.ApiException;
 import br.com.erp.financeiro.api.Resposta;
 import br.com.erp.financeiro.comum.Relogio;
@@ -28,6 +29,7 @@ public class GerencialController {
     this.relogio = relogio;
   }
 
+  @Operation(summary = "Fluxo de caixa realizado e previsto")
   @GetMapping("/api/financeiro/fluxo-caixa")
   @PreAuthorize("hasAuthority('financeiro.fluxocaixa.ver')")
   public Resposta<FluxoCaixaService.Fluxo> fluxo(
@@ -41,6 +43,7 @@ public class GerencialController {
   }
 
   /** de/ate no formato AAAA-MM (ou data, da qual se usa o mês). */
+  @Operation(summary = "DRE gerencial por competência ou caixa, com margem bruta e líquida")
   @GetMapping("/api/financeiro/dre")
   @PreAuthorize("hasAuthority('financeiro.dre.ver')")
   public Resposta<DreService.Dre> dre(

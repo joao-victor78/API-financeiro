@@ -186,7 +186,7 @@ public class ComissaoService {
       List<CobrancaItem> composicao, LocalDate dia) {
     BigDecimal devido = c.totalDevido();
     if (devido.signum() <= 0) return;
-    BigDecimal proporcao = p.getValor().divide(devido, 8, RoundingMode.HALF_EVEN).min(BigDecimal.ONE);
+    BigDecimal proporcao = p.valorAplicado().divide(devido, 8, RoundingMode.HALF_EVEN).min(BigDecimal.ONE);
     BigDecimal totalItens = composicao.stream().map(CobrancaItem::getTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
     BigDecimal parte = BigDecimal.ONE;
     if (r.filtraItens() && totalItens.signum() > 0) {
@@ -206,11 +206,11 @@ public class ComissaoService {
       }
       case PERCENTUAL -> {
         if (recorrente) return;
-        base = p.getValor().multiply(parte);
+        base = p.valorAplicado().multiply(parte);
       }
       case SOBRE_PRIMEIRA_MENSALIDADE -> {
         if (!primeira) return;
-        base = p.getValor().multiply(parte);
+        base = p.valorAplicado().multiply(parte);
       }
       case SOBRE_MRR -> {
         if (!recorrente || jaApuradas > 0) return;
@@ -221,7 +221,7 @@ public class ComissaoService {
       case SOBRE_MARGEM -> {
         BigDecimal custo = composicao.stream().filter(i -> !r.filtraItens() || casa(r, i)).map(CobrancaItem::getCustoTotal)
             .filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add).multiply(proporcao);
-        base = p.getValor().multiply(parte).subtract(custo);
+        base = p.valorAplicado().multiply(parte).subtract(custo);
         if (base.signum() <= 0) return;
       }
       case RECORRENTE -> {
@@ -234,7 +234,7 @@ public class ComissaoService {
             if (meses >= r.getMesesRecorrencia()) return;
           }
         }
-        base = p.getValor().multiply(parte);
+        base = p.valorAplicado().multiply(parte);
       }
       default -> {
         return;

@@ -242,8 +242,24 @@ public class CobrancaService {
   public void aplicarPagamentoConfirmado(Cobranca c, Pagamento p) {
     Map<String, Object> antes = c.instantaneo();
     if (p.getContaBancariaId() == null) p.definirContaBancaria(cadastros.contaPadraoDeRecebimento());
-    StatusCobranca novo = c.aplicarPagamento(p.getValor());
+    // Acima do saldo: a cobrança recebe só o saldo; a diferença fica no pagamento como excedente.
+    BigDecimal saldoAntes = c.saldo();
+    p.registrarExcedente(p.getValor().subtract(saldoAntes));
+    StatusCobranca novo = c.aplicarPagamento(p.valorAplicado());
     auditoria.registrar("BAIXAR", ENTIDADE, c.getId(), antes, c.instantaneo());
+    if (p.getValorExcedente() != null) {
+      Map<String, Object> excedente = new LinkedHashMap<>();
+      excedente.put("pagamentoId", p.getId());
+      excedente.put("valorRecebido", p.getValor());
+      excedente.put("saldoAntes", saldoAntes);
+      excedente.put("valorExcedente", p.getValorExcedente());
+      auditoria.registrar("PAGAMENTO_EXCEDENTE", ENTIDADE, c.getId(), null, excedente);
+      if (c.getCreatedBy() != null) {
+        plataforma.notificacao(c.getCreatedBy(), "PAGAMENTO_EXCEDENTE", "Pagamento acima do saldo",
+            "Cobrança " + curto(c.getId()) + ": recebido " + Dinheiro.brl(p.getValor()) + ", " + Dinheiro.brl(p.getValorExcedente())
+                + " acima do saldo. Devolva ou use como crédito.", ROTA + c.getId());
+      }
+    }
     for (PromessaPagamento promessa : promessas.pendentesDaCobranca(c.getId())) {
       if (novo == StatusCobranca.PAGO || p.getValor().compareTo(promessa.getValor()) >= 0) promessa.cumprir();
     }
@@ -279,12 +295,16 @@ public class CobrancaService {
     dados.put("motivo", estorno ? "ESTORNADO" : "REJEITADO");
     if (estorno) {
       Map<String, Object> antes = c.instantaneo();
-      c.estornar(valorEstornado, relogio.hoje());
+      // O estorno devolve primeiro o excedente (que nunca abateu a cobrança); só o resto volta ao saldo.
+      BigDecimal excedente = Dinheiro.ouZero(p.getValorExcedente());
+      BigDecimal daCobranca = valorEstornado.subtract(excedente).max(BigDecimal.ZERO).min(p.valorAplicado());
+      if (daCobranca.signum() > 0) c.estornar(daCobranca, relogio.hoje());
       auditoria.registrar("ESTORNAR", ENTIDADE, c.getId(), antes, c.instantaneo());
       dados.put("valorPago", valorEstornado);
       plataforma.timeline(c.getEmpresaId(), TiposDeEvento.PAGAMENTO_FALHOU,
           "Pagamento de " + Dinheiro.brl(valorEstornado) + " estornado — cobrança " + curto(c.getId()) + ".", ROTA + c.getId());
-      eventos.publishEvent(new EventosInternos.PagamentoEstornado(c, p, valorEstornado));
+      // Estorno só do excedente não mexe na cobrança nem nas comissões.
+      if (daCobranca.signum() > 0) eventos.publishEvent(new EventosInternos.PagamentoEstornado(c, p, daCobranca));
     }
     dados.put("statusCobranca", c.getStatus());
     outbox.gravar(TiposDeEvento.PAGAMENTO_FALHOU, dados);

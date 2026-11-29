@@ -15,8 +15,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Criptografia de segredos guardados no banco (§84, §85): AES-256-GCM com IV aleatório por valor.
- * A chave vem de FINANCEIRO_CHAVE_CRIPTOGRAFIA (32 bytes em Base64). Sem ela, uma chave de
- * desenvolvimento fixa é usada e o log avisa — em produção a variável é obrigatória.
+ * A chave vem de FINANCEIRO_CHAVE_CRIPTOGRAFIA (32 bytes em Base64). Sem ela, a aplicação não sobe,
+ * a não ser com FINANCEIRO_AMBIENTE=desenvolvimento: aí usa uma chave fixa e o log avisa.
  */
 @Component
 public class Cifra {
@@ -27,10 +27,16 @@ public class Cifra {
   private final SecretKeySpec chave;
   private final SecureRandom aleatorio = new SecureRandom();
 
-  public Cifra(@Value("${financeiro.criptografia.chave:}") String chaveBase64) {
+  public Cifra(@Value("${financeiro.criptografia.chave:}") String chaveBase64,
+      @Value("${financeiro.ambiente:producao}") String ambiente) {
     byte[] bytes;
     if (chaveBase64 == null || chaveBase64.isBlank()) {
-      log.warn("FINANCEIRO_CHAVE_CRIPTOGRAFIA não definida: usando chave de DESENVOLVIMENTO. Defina a variável em produção.");
+      // Seguro por padrão: só aceita a chave fixa quando o ambiente se declara de desenvolvimento.
+      if (!"desenvolvimento".equalsIgnoreCase(ambiente)) {
+        throw new IllegalStateException("FINANCEIRO_CHAVE_CRIPTOGRAFIA é obrigatória fora do desenvolvimento "
+            + "(gere com: openssl rand -base64 32). Para desenvolvimento local, use FINANCEIRO_AMBIENTE=desenvolvimento.");
+      }
+      log.warn("FINANCEIRO_CHAVE_CRIPTOGRAFIA não definida: usando chave de DESENVOLVIMENTO (FINANCEIRO_AMBIENTE=desenvolvimento).");
       bytes = sha256("financeiro-chave-de-desenvolvimento-nao-use-em-producao");
     } else {
       bytes = Base64.getDecoder().decode(chaveBase64.trim());

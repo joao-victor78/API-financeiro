@@ -143,12 +143,12 @@ export function NovaNota({ aoFechar, aoSalvar, cobrancaId, contaPagarId }: { aoF
         <FormSection number={2} title={emitida ? 'Cliente e cobrança' : 'Fornecedor e conta a pagar'}>
           {emitida ? (
             <>
-              <CampoUuid label="Cobrança faturada" valor={f.cobrancaId} onChange={(v) => setF({ ...f, cobrancaId: v })} />
-              <CampoUuid label="Empresa (id do CRM)" valor={f.empresaId} onChange={(v) => setF({ ...f, empresaId: v })} />
+              <CampoUuid label="Cobrança faturada" modulo="financeiro" filtro={(r) => !!r.rota?.startsWith('/cobrancas/')} valor={f.cobrancaId} onChange={(v) => setF({ ...f, cobrancaId: v })} />
+              <CampoUuid label="Empresa" modulo="crm" valor={f.empresaId} onChange={(v) => setF({ ...f, empresaId: v })} />
             </>
           ) : (
             <>
-              <CampoUuid label="Conta a pagar" valor={f.contaPagarId} onChange={(v) => setF({ ...f, contaPagarId: v })} />
+              <CampoUuid label="Conta a pagar" modulo="financeiro" filtro={(r) => !!r.rota?.startsWith('/contas-pagar/')} valor={f.contaPagarId} onChange={(v) => setF({ ...f, contaPagarId: v })} />
               <FormField label="Fornecedor"><Input maxLength={150} {...campo('participanteNome')} /></FormField>
               <FormField label="CNPJ/CPF"><Input maxLength={18} {...campo('participanteDocumento')} /></FormField>
             </>

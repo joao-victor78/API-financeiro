@@ -1,0 +1,328 @@
+asyncapi: 3.0.0
+info:
+  title: Financeiro — eventos publicados
+  version: 0.4.0
+  description: |
+    Eventos que o módulo Financeiro publica na exchange `financeiro.eventos`, do tipo
+    topic, com o tipo do evento como chave de roteamento (Contrato de Integração §9.7).
+    Publica com o usuário `mq_financeiro` e sempre depois do commit da transação que
+    produziu o fato. Quem consome cria a própria fila e a liga a esta exchange.
+
+    Origem de cada evento:
+    - `financeiro.cobranca.criada`: lançamento avulso (`POST /api/financeiro/cobrancas`)
+      ou geração pela recorrência (job ou `POST .../recorrencias/{id}/gerar-cobranca`).
+    - `financeiro.pagamento.confirmado`: webhook do provedor
+      (`POST /public/financeiro/webhooks/pagamento`) ou baixa manual
+      (`POST /api/financeiro/cobrancas/{id}/baixas`, RF-12).
+    - `financeiro.pagamento.falhou`: recusa ou estorno informado pelo provedor. Estorno sai como
+      `falhou`, com `motivo: ESTORNADO`.
+    - `financeiro.pagamento.atrasado`: job diário da régua, uma única vez por cobrança vencida
+      (RN-06).
+    - `financeiro.consumo.excedido` (0.4.0): consumo de um item da recorrência chegou ao percentual de
+      alerta da franquia (§41, §105), uma vez por item e competência. Leva a sugestão de upgrade para
+      o CRM abrir a oportunidade de expansão (§70).
+    - `financeiro.reajuste.aplicado` (0.4.0): reajuste anual aplicado a uma regra (§69), com índice,
+      percentual e valores antes e depois; vale da competência informada em diante.
+    - `financeiro.fechamento.enviado` (0.4.0): o financeiro enviou o fechamento contábil da competência
+      para a contabilidade (§34–§37), com o pacote gerado na biblioteca de documentos.
+
+    Os mesmos eventos também podem ser entregues por webhook de saída a sistemas do cliente (§91):
+    ver a seção `webhooks` de `financeiro.yaml`.
+
+    Os eventos passam por um outbox (`financeiro.eventos_outbox`): gravados na transação do fato e
+    publicados depois do commit, com confirmação do broker.
+
+    `clienteId` e `empresaId` são o mesmo UUID da empresa no CRM; `empresaId` foi acrescentado na
+    0.3.0 para alinhar com a EOR. Campos novos são opcionais: a `versao` continua 1.
+
+    **Consumidos** (o Grupo 5 ainda não publicou o AsyncAPI do Contratos; formato esperado de
+    `dados`, a confirmar com ele):
+    - `contratos.contrato.assinado` → fila `financeiro.contrato-assinado`: cria a regra de
+      recorrência, idempotente pelo `id` do envelope. `dados`: `contratoId`, `empresaId`,
+      `itens[]` (`servicoId`, `descricao`, `quantidade`, `unidade`, `valorUnitario`, `franquia`;
+      opcionais desde a 0.4.0: `valorExcedente`, `custoUnitario`, `fabricante`), opcionais
+      `periodicidade`, `diaGeracao`, `formaPagamento`, `descricao` e, desde a 0.4.0, `vendedorId`,
+      `sdrId`, `parceiroId` (comissões, §71), `indiceReajuste` (IPCA, IGPM, PERCENTUAL_FIXO, OUTRO) e
+      `mesReajuste` (1 a 12, §69).
+    - `contratos.contrato.cancelado` → fila `financeiro.contrato-cancelado`: encerra a regra; o
+      valor entra como churn no MRR do mês. `dados`: `contratoId`, opcional `canceladoEm`.
+    Ambas com `.dlq` (exchange `financeiro.dlx`) depois de três falhas.
+
+    **Pedidos à plataforma** em `identity.entrada` (RN-33): `identity.timeline.registrar` a cada
+    pagamento, estorno e aviso da régua; `identity.notificacao.criar` (COBRANCA_PAGA,
+    COBRANCA_VENCIDA e, desde a 0.4.0, PAGAMENTO_EXCEDENTE) para quem lançou a cobrança;
+    `identity.email.enviar` com o modelo `financeiro.cobranca-regua` (arquivo
+    `emails/financeiro/cobranca-regua.txt`; variáveis `mensagem`, `valor`, `vencimento`, `etapa`) e,
+    desde a 0.4.0, `financeiro.portal-acesso` (arquivo `emails/financeiro/portal-acesso.txt`;
+    variáveis `link`, `validade`), com o link do portal do cliente (§46). Toda mensagem sai com `user_id = mq_financeiro`.
+defaultContentType: application/json
+
+servers:
+  desenvolvimento:
+    host: localhost:5672
+    protocol: amqp
+    protocolVersion: 0.9.1
+    description: RabbitMQ do infra-integrador-2026, vhost `plataforma`
+
+channels:
+  eventos:
+    address: financeiro.eventos
+    messages:
+      cobrancaCriada:
+        $ref: '#/components/messages/CobrancaCriada'
+      pagamentoConfirmado:
+        $ref: '#/components/messages/PagamentoConfirmado'
+      pagamentoAtrasado:
+        $ref: '#/components/messages/PagamentoAtrasado'
+      pagamentoFalhou:
+        $ref: '#/components/messages/PagamentoFalhou'
+      consumoExcedido:
+        $ref: '#/components/messages/ConsumoExcedido'
+      reajusteAplicado:
+        $ref: '#/components/messages/ReajusteAplicado'
+      fechamentoEnviado:
+        $ref: '#/components/messages/FechamentoEnviado'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: financeiro.eventos
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: plataforma
+        bindingVersion: 0.3.0
+
+operations:
+  publicarCobrancaCriada:
+    action: send
+    summary: Uma cobrança foi lançada (avulsa ou por recorrência)
+    channel:
+      $ref: '#/channels/eventos'
+    messages:
+      - $ref: '#/channels/eventos/messages/cobrancaCriada'
+  publicarPagamentoConfirmado:
+    action: send
+    summary: Pagamento de uma cobrança confirmado (webhook do provedor ou baixa manual)
+    channel:
+      $ref: '#/channels/eventos'
+    messages:
+      - $ref: '#/channels/eventos/messages/pagamentoConfirmado'
+  publicarPagamentoAtrasado:
+    action: send
+    summary: Uma cobrança venceu sem pagamento
+    channel:
+      $ref: '#/channels/eventos'
+    messages:
+      - $ref: '#/channels/eventos/messages/pagamentoAtrasado'
+  publicarPagamentoFalhou:
+    action: send
+    summary: O provedor rejeitou ou estornou um pagamento
+    channel:
+      $ref: '#/channels/eventos'
+    messages:
+      - $ref: '#/channels/eventos/messages/pagamentoFalhou'
+  publicarConsumoExcedido:
+    action: send
+    summary: Consumo de um serviço passou do alerta da franquia (sugestão de upgrade para o CRM)
+    channel:
+      $ref: '#/channels/eventos'
+    messages:
+      - $ref: '#/channels/eventos/messages/consumoExcedido'
+  publicarReajusteAplicado:
+    action: send
+    summary: Reajuste anual aplicado a uma regra de recorrência
+    channel:
+      $ref: '#/channels/eventos'
+    messages:
+      - $ref: '#/channels/eventos/messages/reajusteAplicado'
+  publicarFechamentoEnviado:
+    action: send
+    summary: Fechamento contábil da competência enviado à contabilidade
+    channel:
+      $ref: '#/channels/eventos'
+    messages:
+      - $ref: '#/channels/eventos/messages/fechamentoEnviado'
+
+components:
+  messages:
+    CobrancaCriada:
+      name: financeiro.cobranca.criada
+      title: Cobrança criada
+      summary: Publicado depois do commit do lançamento da cobrança.
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              tipo: { const: financeiro.cobranca.criada }
+              dados:
+                type: object
+                required: [cobrancaId, clienteId, valor, vencimento]
+                properties:
+                  cobrancaId: { type: string, format: uuid }
+                  clienteId: { type: string, format: uuid, description: UUID da empresa no CRM }
+                  empresaId: { type: string, format: uuid, description: Igual a clienteId }
+                  contratoId: { type: [string, 'null'], format: uuid }
+                  valor: { type: number, multipleOf: 0.01, minimum: 0, example: 1490.00 }
+                  vencimento: { type: string, format: date, example: '2026-10-10' }
+
+    PagamentoConfirmado:
+      name: financeiro.pagamento.confirmado
+      title: Pagamento confirmado
+      summary: Publicado depois do commit do webhook de pagamento ou da baixa manual.
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              tipo: { const: financeiro.pagamento.confirmado }
+              dados:
+                type: object
+                required: [cobrancaId, clienteId, valorPago]
+                properties:
+                  pagamentoId: { type: string, format: uuid }
+                  cobrancaId: { type: string, format: uuid }
+                  clienteId: { type: string, format: uuid }
+                  empresaId: { type: string, format: uuid }
+                  valorPago: { type: number, multipleOf: 0.01, minimum: 0, example: 1490.00 }
+                  meio: { type: string, enum: [PIX, BOLETO, CARTAO, TRANSFERENCIA] }
+                  statusCobranca: { type: string, enum: [PAGO, PARCIAL] }
+                  saldo: { type: number, multipleOf: 0.01, minimum: 0, description: Saldo restante da cobrança }
+
+    PagamentoAtrasado:
+      name: financeiro.pagamento.atrasado
+      title: Pagamento atrasado
+      summary: Publicado pelo job da régua de cobrança quando uma cobrança vence sem pagamento.
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              tipo: { const: financeiro.pagamento.atrasado }
+              dados:
+                type: object
+                required: [cobrancaId, clienteId, vencimento]
+                properties:
+                  cobrancaId: { type: string, format: uuid }
+                  clienteId: { type: string, format: uuid }
+                  empresaId: { type: string, format: uuid }
+                  vencimento: { type: string, format: date }
+                  diasAtraso: { type: integer, minimum: 1 }
+                  saldoDevedor: { type: number, multipleOf: 0.01, minimum: 0 }
+
+    PagamentoFalhou:
+      name: financeiro.pagamento.falhou
+      title: Pagamento falhou
+      summary: Publicado quando o provedor rejeita ou estorna um pagamento.
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              tipo: { const: financeiro.pagamento.falhou }
+              dados:
+                type: object
+                required: [cobrancaId, clienteId, motivo]
+                properties:
+                  pagamentoId: { type: string, format: uuid }
+                  cobrancaId: { type: string, format: uuid }
+                  clienteId: { type: string, format: uuid }
+                  empresaId: { type: string, format: uuid }
+                  statusCobranca: { type: string, enum: [ABERTO, AGENDADO, ATRASADO, PARCIAL, PAGO, ESTORNADO] }
+                  motivo: { type: string, enum: [REJEITADO, ESTORNADO] }
+                  valorPago:
+                    type: [number, 'null']
+                    multipleOf: 0.01
+                    description: Valor estornado, quando motivo = ESTORNADO
+
+    ConsumoExcedido:
+      name: financeiro.consumo.excedido
+      title: Consumo excedido
+      summary: >-
+        Publicado quando o consumo de um item chega ao percentual de alerta da franquia
+        (Configurações, padrão 100%), uma vez por item e competência.
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              tipo: { const: financeiro.consumo.excedido }
+              dados:
+                type: object
+                required: [recorrenciaId, empresaId, servicoId, competencia, contratado, consumo]
+                properties:
+                  recorrenciaId: { type: string, format: uuid }
+                  empresaId: { type: string, format: uuid }
+                  clienteId: { type: string, format: uuid, description: Igual a empresaId }
+                  contratoId: { type: [string, 'null'], format: uuid }
+                  servicoId: { type: string, format: uuid }
+                  descricao: { type: string }
+                  unidade: { type: string, example: USUARIO }
+                  competencia: { type: string, format: date, description: Primeiro dia do mês }
+                  contratado: { type: number, description: 'Franquia do item ou, sem franquia, a quantidade contratada' }
+                  consumo: { type: number }
+                  excedente: { type: number, minimum: 0 }
+                  percentualUso: { type: number, example: 112.5 }
+                  valorExcedenteEstimado: { type: number, multipleOf: 0.01, minimum: 0 }
+                  vendedorId: { type: [string, 'null'], format: uuid }
+                  sugestao: { type: string, description: Texto da sugestão de upgrade }
+                  tipoOportunidade: { const: UPSELL }
+    ReajusteAplicado:
+      name: financeiro.reajuste.aplicado
+      title: Reajuste aplicado
+      summary: Publicado depois do commit do reajuste anual de uma regra de recorrência.
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              tipo: { const: financeiro.reajuste.aplicado }
+              dados:
+                type: object
+                required: [recorrenciaId, empresaId, indice, competencia, valorAnterior, valorNovo]
+                properties:
+                  recorrenciaId: { type: string, format: uuid }
+                  empresaId: { type: string, format: uuid }
+                  contratoId: { type: [string, 'null'], format: uuid }
+                  indice: { type: string, enum: [IPCA, IGPM, PERCENTUAL_FIXO, OUTRO] }
+                  percentual: { type: number, example: 4.62 }
+                  competencia: { type: string, format: date, description: A partir de quando vale }
+                  valorAnterior: { type: number, multipleOf: 0.01 }
+                  valorNovo: { type: number, multipleOf: 0.01 }
+    FechamentoEnviado:
+      name: financeiro.fechamento.enviado
+      title: Fechamento contábil enviado
+      summary: Publicado quando o financeiro envia o fechamento da competência à contabilidade.
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              tipo: { const: financeiro.fechamento.enviado }
+              dados:
+                type: object
+                required: [competencia, fechamentoId, pacoteDocumentoId]
+                properties:
+                  competencia: { type: string, format: date, description: Primeiro dia do mês }
+                  fechamentoId: { type: string, format: uuid }
+                  pacoteDocumentoId: { type: string, format: uuid, description: ZIP com lançamentos e documentos }
+                  lancamentos: { type: integer, minimum: 0 }
+                  conectores:
+                    type: array
+                    description: Resultado do envio em cada conector contábil
+                    items: { type: object }
+  schemas:
+    Envelope:
+      type: object
+      required: [id, tipo, versao, tenantId, moduloOrigem, ocorridoEm, dados]
+      properties:
+        id: { type: string, format: uuid }
+        tipo: { type: string }
+        versao: { type: integer, minimum: 1 }
+        tenantId: { type: string, format: uuid }
+        moduloOrigem: { type: string }
+        ocorridoEm: { type: string, format: date-time }
+        usuarioId: { type: [string, 'null'], format: uuid }
+        correlacaoId: { type: [string, 'null'] }
+        dados: { type: object }

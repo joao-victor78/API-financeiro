@@ -50,11 +50,9 @@ public final class Usuarios {
     return false;
   }
 
-  /** IP de origem: primeiro X-Forwarded-For (posto pelo gateway) ou o endereço da conexão. */
+  /** IP de origem: o X-Forwarded-For só vale quando a conexão vem do gateway ({@link ProxiesConfiaveis}). */
   public static String ip(HttpServletRequest req) {
-    String xff = req.getHeader("X-Forwarded-For");
-    if (xff != null && !xff.isBlank()) return xff.split(",")[0].trim();
-    return req.getRemoteAddr();
+    return ProxiesConfiaveis.ipDoCliente(req.getRemoteAddr(), req.getHeader("X-Forwarded-For"));
   }
 
   /** IP da requisição em andamento, quando há uma (jobs não têm). */

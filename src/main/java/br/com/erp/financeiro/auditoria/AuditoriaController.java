@@ -28,8 +28,13 @@ public class AuditoriaController {
       @RequestParam(required = false) String entidade,
       @RequestParam(required = false) UUID registroId,
       @RequestParam(required = false) Integer pagina,
-      @RequestParam(required = false) Integer tamanho) {
+      @RequestParam(required = false) Integer tamanho,
+      @RequestParam(required = false) String ordenar) {
     Pageable p = Pagina.pedido(pagina, tamanho, Sort.unsorted());
-    return Resposta.ok(auditoria.listar(entidade, registroId, p.getPageNumber(), p.getPageSize()));
+    boolean crescente;
+    if (ordenar == null || ordenar.isBlank() || ordenar.equals("dataHora,desc")) crescente = false;
+    else if (ordenar.equals("dataHora,asc")) crescente = true;
+    else throw br.com.erp.financeiro.api.ApiException.campo("ordenar", "ORDENACAO_INVALIDA", "Use dataHora,desc ou dataHora,asc.");
+    return Resposta.ok(auditoria.listar(entidade, registroId, p.getPageNumber(), p.getPageSize(), crescente));
   }
 }

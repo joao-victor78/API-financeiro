@@ -1,5 +1,6 @@
 package br.com.erp.financeiro.documentos;
 
+import io.swagger.v3.oas.annotations.Operation;
 import br.com.erp.financeiro.api.Pagina;
 import br.com.erp.financeiro.api.Resposta;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -44,6 +45,7 @@ public class DocumentoController {
     }
   }
 
+  @Operation(summary = "Enviar documento (multipart)")
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @PreAuthorize("hasAuthority('financeiro.documento.enviar')")
   public ResponseEntity<Resposta<DocumentoSaida>> enviar(
@@ -63,6 +65,7 @@ public class DocumentoController {
         .body(Resposta.ok(DocumentoSaida.de(d), "Documento enviado."));
   }
 
+  @Operation(summary = "Biblioteca de documentos")
   @GetMapping
   @PreAuthorize("hasAuthority('financeiro.documento.ver')")
   public Resposta<Pagina<DocumentoSaida>> listar(
@@ -76,12 +79,14 @@ public class DocumentoController {
     return Resposta.ok(new Pagina<>(p.itens().stream().map(DocumentoSaida::de).toList(), p.pagina(), p.tamanho(), p.total()));
   }
 
+  @Operation(summary = "Dados do documento")
   @GetMapping("/{id}")
   @PreAuthorize("hasAuthority('financeiro.documento.ver')")
   public Resposta<DocumentoSaida> ver(@PathVariable UUID id) {
     return Resposta.ok(DocumentoSaida.de(documentos.obter(id)));
   }
 
+  @Operation(summary = "Baixar o arquivo do documento")
   @GetMapping("/{id}/arquivo")
   @PreAuthorize("hasAuthority('financeiro.documento.ver')")
   public ResponseEntity<byte[]> baixar(@PathVariable UUID id) {
@@ -93,6 +98,7 @@ public class DocumentoController {
         .body(a.conteudo());
   }
 
+  @Operation(summary = "Excluir documento não vinculado")
   @DeleteMapping("/{id}")
   @PreAuthorize("hasAuthority('financeiro.documento.enviar')")
   public Resposta<Void> excluir(@PathVariable UUID id) {

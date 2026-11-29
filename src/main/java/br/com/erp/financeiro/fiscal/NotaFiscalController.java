@@ -1,5 +1,6 @@
 package br.com.erp.financeiro.fiscal;
 
+import io.swagger.v3.oas.annotations.Operation;
 import br.com.erp.financeiro.api.Pagina;
 import br.com.erp.financeiro.api.Resposta;
 import br.com.erp.financeiro.fiscal.NotaFiscalService.NotaEntrada;
@@ -38,6 +39,7 @@ public class NotaFiscalController {
 
   public record AnexoEntrada(@NotNull(message = "obrigatório") UUID documentoId) {}
 
+  @Operation(summary = "Notas fiscais emitidas e recebidas")
   @GetMapping
   @PreAuthorize("hasAuthority('financeiro.notafiscal.ver')")
   public Resposta<Pagina<NotaSaida>> listar(
@@ -51,6 +53,7 @@ public class NotaFiscalController {
         Pagina.pedido(pagina, tamanho, Sort.by("dataEmissao").descending().and(Sort.by("id")))));
   }
 
+  @Operation(summary = "Registrar nota fiscal")
   @PostMapping
   @PreAuthorize("hasAuthority('financeiro.notafiscal.registrar')")
   public ResponseEntity<Resposta<NotaSaida>> registrar(@Valid @RequestBody NotaEntrada e) {
@@ -58,18 +61,21 @@ public class NotaFiscalController {
     return ResponseEntity.created(URI.create("/api/financeiro/notas-fiscais/" + n.getId())).body(Resposta.ok(NotaSaida.de(n), "Nota registrada."));
   }
 
+  @Operation(summary = "Dados da nota fiscal")
   @GetMapping("/{id}")
   @PreAuthorize("hasAuthority('financeiro.notafiscal.ver')")
   public Resposta<NotaSaida> ver(@PathVariable UUID id) {
     return Resposta.ok(NotaSaida.de(notas.obter(id)));
   }
 
+  @Operation(summary = "Anexar XML ou PDF à nota")
   @PutMapping("/{id}/documento")
   @PreAuthorize("hasAuthority('financeiro.notafiscal.registrar')")
   public Resposta<NotaSaida> anexar(@PathVariable UUID id, @Valid @RequestBody AnexoEntrada e) {
     return Resposta.ok(NotaSaida.de(notas.anexar(id, e.documentoId())), "Arquivo da nota anexado.");
   }
 
+  @Operation(summary = "Cancelar nota fiscal")
   @PostMapping("/{id}/cancelar")
   @PreAuthorize("hasAuthority('financeiro.notafiscal.registrar')")
   public Resposta<NotaSaida> cancelar(@PathVariable UUID id, @Valid @RequestBody CancelamentoEntrada e) {
