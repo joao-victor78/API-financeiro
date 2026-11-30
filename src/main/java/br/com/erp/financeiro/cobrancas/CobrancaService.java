@@ -19,7 +19,7 @@ import br.com.erp.financeiro.inadimplencia.PromessaPagamento;
 import br.com.erp.financeiro.inadimplencia.PromessaRepository;
 import br.com.erp.financeiro.pagamentos.Pagamento;
 import br.com.erp.financeiro.pagamentos.PagamentoRepository;
-import br.com.erp.financeiro.pagamentos.provedor.ProvedorPagamento;
+import br.com.erp.financeiro.pagamentos.CancelamentosNoProvedor;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -46,14 +46,14 @@ public class CobrancaService {
   private final AuditoriaService auditoria;
   private final Outbox outbox;
   private final PedidosPlataforma plataforma;
-  private final ProvedorPagamento provedor;
+  private final CancelamentosNoProvedor cancelamentos;
   private final Relogio relogio;
   private final CadastroService cadastros;
   private final PeriodosContabeis periodos;
   private final ApplicationEventPublisher eventos;
 
   public CobrancaService(CobrancaRepository cobrancas, PagamentoRepository pagamentos, PromessaRepository promessas,
-      AuditoriaService auditoria, Outbox outbox, PedidosPlataforma plataforma, ProvedorPagamento provedor, Relogio relogio,
+      AuditoriaService auditoria, Outbox outbox, PedidosPlataforma plataforma, CancelamentosNoProvedor cancelamentos, Relogio relogio,
       CadastroService cadastros, PeriodosContabeis periodos, ApplicationEventPublisher eventos) {
     this.cobrancas = cobrancas;
     this.pagamentos = pagamentos;
@@ -61,7 +61,7 @@ public class CobrancaService {
     this.auditoria = auditoria;
     this.outbox = outbox;
     this.plataforma = plataforma;
-    this.provedor = provedor;
+    this.cancelamentos = cancelamentos;
     this.relogio = relogio;
     this.cadastros = cadastros;
     this.periodos = periodos;
@@ -203,7 +203,7 @@ public class CobrancaService {
     Map<String, Object> antes = c.instantaneo();
     for (Pagamento p : pagamentos.daCobranca(c.getId())) {
       if (p.pendente()) {
-        if (p.getReferenciaProvedor() != null) provedor.cancelPayment(p.getReferenciaProvedor());
+        if (p.getReferenciaProvedor() != null) cancelamentos.cancelar(p.getReferenciaProvedor()); // recusa na hora: nova tentativa
         p.expirar();
       }
     }
