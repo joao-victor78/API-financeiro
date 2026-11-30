@@ -78,7 +78,8 @@ public class ProvedorAsaas implements ProvedorPagamento {
   @Override
   public Cobrado createPix(Solicitacao s) {
     JsonNode p = criarCobranca(s, "PIX", null);
-    JsonNode qr = chamar("GET", "/payments/" + p.path("id").asText() + "/pixQrCode", null);
+    // Sem chave Pix na conta, o Asaas cria a cobrança mas recusa o QR Code: a cobrança é desfeita lá.
+    JsonNode qr = complemento(p, "/pixQrCode");
     return new Cobrado(p.path("id").asText(), qr.path("payload").asText(null), null, p.path("bankSlipUrl").asText(null),
         p.path("invoiceUrl").asText(null), data(qr.path("expirationDate").asText(null)));
   }
@@ -86,9 +87,24 @@ public class ProvedorAsaas implements ProvedorPagamento {
   @Override
   public Cobrado createBoleto(Solicitacao s) {
     JsonNode p = criarCobranca(s, "BOLETO", null);
-    JsonNode linha = chamar("GET", "/payments/" + p.path("id").asText() + "/identificationField", null);
+    JsonNode linha = complemento(p, "/identificationField");
     return new Cobrado(p.path("id").asText(), null, linha.path("identificationField").asText(null), p.path("bankSlipUrl").asText(null),
         p.path("invoiceUrl").asText(null), s.vencimento() == null ? null : s.vencimento().plusDays(1).atStartOfDay().atOffset(java.time.ZoneOffset.ofHours(-3)));
+  }
+
+  /**
+   * Segunda chamada da criação (QR Code, linha digitável). Se falhar, apaga a cobrança recém-criada no
+   * Asaas antes de propagar o erro: o módulo não grava o pedido, e uma cobrança sem dono do lado de lá
+   * ainda poderia ser paga pela fatura do Asaas sem nunca dar baixa aqui.
+   */
+  private JsonNode complemento(JsonNode cobranca, String sufixo) {
+    String id = cobranca.path("id").asText();
+    try {
+      return chamar("GET", "/payments/" + id + sufixo, null);
+    } catch (RuntimeException e) {
+      cancelPayment(id);
+      throw e;
+    }
   }
 
   /** Link: a fatura do Asaas, onde o cliente digita o cartão. */

@@ -55,6 +55,10 @@ public abstract class TesteBase {
   public static final String EXCLUIR = "financeiro.contareceber.excluir";
 
   static {
+    // Antes de qualquer contexto: o application.yml importa o .env de quem roda (spring.config.import), e
+    // um @DynamicPropertySource chega tarde demais para impedir. Sem isto, PROVEDOR_PAGAMENTO=asaas no .env
+    // da máquina trocaria o provedor dos testes.
+    System.setProperty("ENV_FILE", "nao-existe.env");
     if (!URL.replaceAll("\\?.*$", "").endsWith("_test")) {
       throw new IllegalStateException("Os testes apagam o schema financeiro: use um banco terminado em _test (" + URL + ")");
     }

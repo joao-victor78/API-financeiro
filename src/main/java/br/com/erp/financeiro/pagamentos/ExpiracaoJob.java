@@ -2,7 +2,6 @@ package br.com.erp.financeiro.pagamentos;
 
 import br.com.erp.financeiro.auditoria.AuditoriaService;
 import br.com.erp.financeiro.comum.Relogio;
-import br.com.erp.financeiro.pagamentos.provedor.ProvedorPagamento;
 import br.com.erp.financeiro.tenant.TenantContexto;
 import java.sql.Timestamp;
 import java.util.List;
@@ -30,17 +29,17 @@ public class ExpiracaoJob {
 
   private final JdbcTemplate jdbc;
   private final PagamentoRepository pagamentos;
-  private final ProvedorPagamento provedor;
+  private final CancelamentosNoProvedor cancelamentos;
   private final AuditoriaService auditoria;
   private final TransactionTemplate transacao;
   private final Relogio relogio;
   private final boolean ativo;
 
-  public ExpiracaoJob(JdbcTemplate jdbc, PagamentoRepository pagamentos, ProvedorPagamento provedor, AuditoriaService auditoria,
+  public ExpiracaoJob(JdbcTemplate jdbc, PagamentoRepository pagamentos, CancelamentosNoProvedor cancelamentos, AuditoriaService auditoria,
       TransactionTemplate transacao, Relogio relogio, @Value("${financeiro.jobs.ativos:true}") boolean ativo) {
     this.jdbc = jdbc;
     this.pagamentos = pagamentos;
-    this.provedor = provedor;
+    this.cancelamentos = cancelamentos;
     this.auditoria = auditoria;
     this.transacao = transacao;
     this.relogio = relogio;
@@ -77,14 +76,8 @@ public class ExpiracaoJob {
     Pagamento p = pagamentos.findById(id).orElse(null);
     if (p == null || !p.pendente()) return false;
     Map<String, Object> antes = p.instantaneo();
-    if (p.getReferenciaProvedor() != null) {
-      try {
-        provedor.cancelPayment(p.getReferenciaProvedor());
-      } catch (RuntimeException e) {
-        // O prazo já passou no provedor; falhar o cancelamento não impede marcar aqui.
-        log.warn("Provedor não cancelou o pagamento expirado {}: {}", id, e.getMessage());
-      }
-    }
+    // O prazo já passou no provedor; se ele recusar o cancelamento agora, fica para nova tentativa.
+    cancelamentos.cancelar(p.getReferenciaProvedor());
     p.expirar();
     auditoria.registrar("EXPIRAR", "pagamento", p.getId(), antes, p.instantaneo());
     return true;

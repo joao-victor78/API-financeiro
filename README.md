@@ -78,9 +78,14 @@ Permissões novas, perfis e rotas do submenu: [docs/permissoes-v2.md](docs/permi
 Rotas, permissões e eventos estão todos documentados em [docs/contratos/](docs/contratos/README.md),
 e o `ContratoOpenApiTest` falha se o código e o contrato divergirem.
 
-> **Asaas:** o adaptador segue a API v3 documentada, mas **ainda não foi validado no sandbox**. Antes de
-> usar em produção, teste PIX, boleto, cartão salvo, estorno e o webhook com uma conta de sandbox.
-> Sem `PROVEDOR_PAGAMENTO`, continua o provedor simulado.
+> **Asaas:** validado no sandbox (`AsaasSandboxTest`): PIX com QR Code, boleto com linha digitável e PDF,
+> link de cartão, webhook `PAYMENT_RECEIVED` baixando a cobrança e cancelamento. O teste fica fora da CI;
+> rode com `ASAAS_CHAVE_API=<chave do sandbox> mvn test -Djacoco.skip=true -Dtest=AsaasSandboxTest`.
+> Antes de usar a conta: cadastre uma **chave Pix** (sem ela o Asaas recusa o QR Code) e, para o estorno
+> sair na hora, desligue a autorização de eventos críticos para a API (senão o estorno fica aguardando
+> confirmação no painel). Cartão salvo (tokenizado) ainda não foi testado. O Asaas não apaga um boleto
+> nos primeiros segundos: o cancelamento recusado entra numa fila e é refeito a cada minuto
+> (`cancelamentos_provedor`). Sem `PROVEDOR_PAGAMENTO`, continua o provedor simulado.
 
 Fora do escopo deste módulo: os demais módulos da plataforma (CRM, contratos, service desk etc.) e a
 emissão da nota na prefeitura/SEFAZ (o Financeiro registra a nota emitida pelo sistema fiscal).
@@ -133,7 +138,7 @@ As imagens `ghcr.io/joao-victor78/financeiro` e `financeiro-front` são publicad
 ## Testes
 
 ```bash
-mvn verify    # 92 testes: cada critério de aceite da EOR (DADO QUE / QUANDO / ENTÃO), 401, 403, isolamento entre tenants, os fluxos da V2 e do complemento, e o contrato OpenAPI
+mvn verify    # 92 testes (mais 3 do Asaas, só com ASAAS_CHAVE_API): cada critério de aceite da EOR (DADO QUE / QUANDO / ENTÃO), 401, 403, isolamento entre tenants, os fluxos da V2 e do complemento, e o contrato OpenAPI
 ```
 
 O JaCoCo do `mvn verify` precisa do JDK 21 (o da CI). Em JDK mais novo, rode `mvn test -Djacoco.skip=true`.
